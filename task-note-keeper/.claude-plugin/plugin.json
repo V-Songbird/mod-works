@@ -1,0 +1,8 @@
+{
+  "name": "task-note-keeper",
+  "version": "0.1.0",
+  "description": "Counts file edits since the task note in docs/tasks/ was last written, and asks the model once to checkpoint it when the count passes a limit.",
+  "author": { "name": "Songbird" },
+  "license": "MIT",
+  "types": "./types/index.d.ts"
+}

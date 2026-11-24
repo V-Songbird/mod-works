@@ -1,0 +1,8 @@
+{
+  "name": "git-pane",
+  "version": "0.1.0",
+  "description": "A side pane with the session's Git repository: the current branch, its changes, the branches and the commit graph. Fetch, Stage, Unstage and Rename run from the pane; every other action writes the matching instruction into the prompt box for Claude to carry out.",
+  "author": { "name": "Songbird" },
+  "license": "MIT",
+  "types": "./types/index.d.ts"
+}

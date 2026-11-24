@@ -1,0 +1,27 @@
+{
+  "name": "songbird-mods",
+  "owner": { "name": "Songbird" },
+  "description": "Songbird's Claude Code mods: usage-ribbon, task-note-keeper, git-pane and pet-pane.",
+  "plugins": [
+    {
+      "name": "usage-ribbon",
+      "source": "./usage-ribbon",
+      "description": "A slim band above the prompt: usage left, reset times, and whether the prompt cache is warm or cold, with a switch to compact before it goes cold, and the session's effort as five segments, each a press to its level."
+    },
+    {
+      "name": "task-note-keeper",
+      "source": "./task-note-keeper",
+      "description": "Asks the model once to checkpoint the task note in docs/tasks/ after 15 edits without writing it."
+    },
+    {
+      "name": "git-pane",
+      "source": "./git-pane",
+      "description": "A side pane with the session's Git repository: the current branch, its changes, the branches and the commit graph; most actions write their instruction into the prompt."
+    },
+    {
+      "name": "pet-pane",
+      "source": "./pet-pane",
+      "description": "A small 3D pet above the prompt that reacts to turns, tools, subagents and compaction, and looks at your pointer."
+    }
+  ]
+}

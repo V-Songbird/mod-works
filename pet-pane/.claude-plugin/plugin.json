@@ -1,0 +1,21 @@
+{
+  "name": "pet-pane",
+  "version": "0.1.0",
+  "description": "A small 3D pet above the prompt that reacts to turns, tools, subagents and compaction, and looks at your pointer.",
+  "author": { "name": "Songbird" },
+  "license": "MIT",
+  "keywords": ["pet", "band", "animation", "mod"],
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "skin": { "type": "string", "title": "Pet", "description": "Which pet to draw.", "options": ["cat", "fox", "blob"], "default": "cat" },
+    "color": { "type": "string", "title": "Pet color", "description": "theme follows light and dark; the others are fixed colors.", "options": ["theme", "orange", "slate", "mint"], "default": "theme" },
+    "size": { "type": "string", "title": "Pet size", "description": "How tall the pet is above the prompt.", "options": ["small", "medium", "large"], "default": "medium" },
+    "place": { "type": "string", "title": "Pet place", "description": "band shows the pet above the prompt; off hides it. /pet toggles it.", "options": ["band", "off"], "default": "band" },
+    "reactTurns": { "type": "boolean", "title": "Pet reacts to turns", "description": "Look around while Claude works and bounce when the turn ends.", "default": true },
+    "reactTools": { "type": "boolean", "title": "Pet reacts to tools", "description": "Hop while a tool runs and shake when one fails.", "default": true },
+    "reactAgents": { "type": "boolean", "title": "Pet reacts to subagents", "description": "Spin when a subagent starts.", "default": true },
+    "reactCompact": { "type": "boolean", "title": "Pet reacts to compaction", "description": "Squeeze while the context compacts.", "default": true },
+    "reactPointer": { "type": "boolean", "title": "Pet reacts to the pointer", "description": "Look toward the pointer and take a pet on click.", "default": true },
+    "reducedMotion": { "type": "boolean", "title": "Pet reduced motion", "description": "Show one still frame per state instead of moving.", "default": false }
+  }
+}
