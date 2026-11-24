@@ -34,4 +34,4 @@ Replace `usage-ribbon` with any mod name from the table. Each mod's README says 
 
 ## License
 
-No license has been chosen for the repository yet. Until one is, no rights are granted beyond what a mod's own `LICENSE` file or README states.
+MIT, in [LICENSE](LICENSE). Each mod carries its own copy. usage-ribbon's also keeps the copyright notice of the project it started from.
