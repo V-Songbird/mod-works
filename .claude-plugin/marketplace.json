@@ -1,7 +1,7 @@
 {
   "name": "songbird-mods",
   "owner": { "name": "Songbird" },
-  "description": "Songbird's Claude Code mods: usage-ribbon, task-note-keeper, git-pane and pet-pane.",
+  "description": "Songbird's Claude Code mods: usage-ribbon, task-note-keeper and git-pane.",
   "plugins": [
     {
       "name": "usage-ribbon",
@@ -17,11 +17,6 @@
       "name": "git-pane",
       "source": "./git-pane",
       "description": "A side pane with the session's Git repository: the current branch, its changes, the branches and the commit graph; most actions write their instruction into the prompt."
-    },
-    {
-      "name": "pet-pane",
-      "source": "./pet-pane",
-      "description": "A small 3D pet above the prompt that reacts to turns, tools, subagents and compaction, and looks at your pointer."
     }
   ]
 }
