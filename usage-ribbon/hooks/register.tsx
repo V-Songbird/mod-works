@@ -18,6 +18,10 @@ import type { CacheFacts, EffortFacts, Window } from '../types'
 // an idle session whose context is over 100k tokens runs /compact 5 minutes before its cache goes
 // cold, once per idle stretch, so the next prompt rewrites a summary instead of the whole context.
 //
+// The band opens with a Compact button, a ⇊ mark, dim and inert until the context passes 350k tokens. Then a
+// press runs /compact now, with KEEP as its instructions, so the summary holds what resuming at the same step
+// needs. Between turns only.
+//
 // At the band's right end sits the session's effort: a pill of five segments, filled up to the current level.
 // A press on a segment jumps to its level; on Desktop a hover names it. Claude Code's own footer already names
 // the level, so the band does not. The choice writes nothing to the chat: each main-loop request of this session
@@ -53,6 +57,26 @@ const TICK_MS = 30_000
 const COMPACT_LEAD_MS = 5 * 60 * 1000
 /** ...when the main loop's context holds more than this many tokens. */
 export const COMPACT_ABOVE = 100_000
+/**
+ * What the band's Compact button tells the summarizer to keep, as the text after `/compact`: enough to resume
+ * at the exact step with no re-reading, repeated mistakes or re-asked questions. The idle auto-compact sends none.
+ */
+export const KEEP =
+  'Write this summary so work resumes at the exact step where it stopped, with no re-reading, repeated mistakes or re-asked questions. Keep, in this order: ' +
+  "1) the user's goal and how they will know it is done; " +
+  '2) the current step, and the next concrete action; ' +
+  "3) every correction, preference and approval of the user's still in force, in their own words; " +
+  '4) decisions made, each with its reason; ' +
+  '5) each file read or changed: its path, the functions and line numbers that matter, what was learned or changed, and whether the change is saved, tested or committed; ' +
+  '6) commands and tests run, with their exact results; ' +
+  '7) approaches that failed, and why; ' +
+  '8) exact error messages, identifiers, paths and values still needed. ' +
+  'Leave out what reloads on its own (CLAUDE.md, memory, tool and skill descriptions), greetings, replaced plans and raw tool output. ' +
+  'Point to code by path and line instead of copying it, except the few lines being edited now. Label assumptions, never invent a result, and copy no secrets.'
+/** The Compact button wakes when the main loop's context holds more than this many tokens; dim and inert below. */
+export const COMPACT_BUTTON_ABOVE = 350_000
+/** The Compact button's mark: two arrows pressing down, with no emoji form. */
+const COMPACT_MARK = '⇊'
 /** The switch: a radio mark, its shape the state, so it reads on Desktop, whose native button takes no
  *  ink of ours. Neither has an emoji form (a snowflake, U+2744, drew as a blue emoji in the terminal). */
 const AUTO_OFF = '○'
@@ -133,6 +157,11 @@ export const EN = {
   autoTip: (isOn: boolean) =>
     `Auto-compact (${isOn ? 'on' : 'off'}): when a session over 100k tokens has been idle 55 min, runs /compact once, 5 min before the cache goes cold. Press to turn it ${isOn ? 'off' : 'on'}.`,
   compacted: (k: number) => `Compacted at ${k}k tokens before the cache went cold`,
+  compactTip: (isOn: boolean) =>
+    `Compact (${isOn ? 'on' : 'off until the context passes 350k tokens'}): runs /compact now, telling the summary to keep the goal, the current step, decisions, files, test results and exact errors, so work resumes where it stopped without re-reading.`,
+  compactedNow: (k: number) => `Compacted at ${k}k tokens`,
+  compactIdle: 'Compact turns on once the context passes 350k tokens',
+  compactRefused: 'Compact waits for the current turn to end',
   effort: 'Effort',
   level: { low: 'low', medium: 'medium', high: 'high', xhigh: 'extra high', max: 'max' } as Record<string, string>,
 }
@@ -149,15 +178,32 @@ export const ES: typeof EN = {
   autoTip: isOn =>
     `Autocompactar (${isOn ? 'activado' : 'desactivado'}): si una sesión con más de 100k tokens lleva 55 min inactiva, ejecuta /compact una vez, 5 min antes de que se enfríe la caché. Pulsa para ${isOn ? 'desactivarlo' : 'activarlo'}.`,
   compacted: k => `Compactado a ${k}k tokens antes de que la caché se enfriara`,
+  compactTip: isOn =>
+    `Compactar (${isOn ? 'activado' : 'desactivado hasta que el contexto pase de 350k tokens'}): ejecuta /compact ahora y le pide al resumen conservar el objetivo, el paso actual, las decisiones, los archivos, los resultados de pruebas y los errores exactos, para seguir donde se quedó sin releer.`,
+  compactedNow: k => `Compactado a ${k}k tokens`,
+  compactIdle: 'Compactar se activa cuando el contexto pasa de 350k tokens',
+  compactRefused: 'Compactar espera a que termine el turno en curso',
   effort: 'Esfuerzo',
   level: { low: 'bajo', medium: 'medio', high: 'alto', xhigh: 'muy alto', max: 'máximo' },
 }
 
-/** Whether a language value names Spanish: a BCP 47 tag such as "es-419", or free text such as "Español" or "Spanish". */
-export const isSpanish = (v: unknown): boolean => {
-  if (typeof v !== 'string') return false
-  const t = v.trim().toLowerCase()
-  return /^es(?:$|[-_])/.test(t) || ['en', 'es'].some(d => t.startsWith(new Intl.DisplayNames([d], { type: 'language' }).of('es')!.toLowerCase()))
+/**
+ * Every language the band speaks, by its ISO 639-1 code. English is the complete base. To add a language, write its
+ * table beside ES, typed `typeof EN` so a missing key fails the type check, and add it here; nothing else changes.
+ */
+export const STRINGS: Record<string, typeof EN> = { en: EN, es: ES }
+
+const bare = (s: string): string => s.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase()
+
+/**
+ * The code in STRINGS a language value names: a BCP 47 tag such as "es-419", or its name in English or in any language
+ * of STRINGS, such as "Español", "Spanish" or "inglés", accents optional.
+ */
+export const languageOf = (v: unknown): string | undefined => {
+  if (typeof v !== 'string') return undefined
+  const t = bare(v)
+  const codes = Object.keys(STRINGS)
+  return codes.find(c => new RegExp(`^${c}(?:$|[-_])`).test(t) || [...codes, c].some(d => t.startsWith(bare(new Intl.DisplayNames([d], { type: 'language' }).of(c)!))))
 }
 
 /**
@@ -172,10 +218,10 @@ async function stringsOf($: EngineInterface): Promise<typeof EN> {
     const home = await $.env.get('HOME')
     const config = appData ? `${appData}/Claude/config.json` : home ? `${home}/Library/Application Support/Claude/config.json` : ''
     const locale: unknown = config && JSON.parse(String(await $.fs.read(config))).locale
-    if (typeof locale === 'string' && locale.trim()) return isSpanish(locale) ? ES : EN
+    if (typeof locale === 'string' && locale.trim()) return STRINGS[languageOf(locale) ?? 'en'] ?? EN
   } catch {}
   try {
-    return isSpanish(await $.settings.read({ key: 'language' })) ? ES : EN
+    return STRINGS[languageOf(await $.settings.read({ key: 'language' })) ?? 'en'] ?? EN
   } catch {
     return EN
   }
@@ -228,6 +274,21 @@ async function maybeCompact($: EngineInterface, guard: Guard): Promise<void> {
     .run({ command: 'compact' })
     .then(() => $.ui.toast(s.compacted(Math.round((tokens ?? 0) / 1000))))
     .catch(() => {}) // a turn started first, or compaction failed: the cache's next idle stretch tries again
+}
+
+/** Whether the Compact button is awake: the context is over COMPACT_BUTTON_ABOVE. */
+export const isCompactReady = (tokens: number | undefined): boolean => (tokens ?? 0) > COMPACT_BUTTON_ABOVE
+
+/** The Compact button: `/compact` with KEEP, between turns only, over COMPACT_BUTTON_ABOVE only. */
+async function compactNow($: EngineInterface, guard: Guard): Promise<void> {
+  const s = await stringsOf($)
+  const { tokens } = (await $.session.usage()).context
+  if (!isCompactReady(tokens)) return $.ui.toast(s.compactIdle)
+  if (guard.isTurning) return $.ui.toast(s.compactRefused)
+  await $.command
+    .run({ command: 'compact', args: KEEP })
+    .then(() => $.ui.toast(s.compactedNow(Math.round((tokens ?? 0) / 1000))))
+    .catch(() => $.ui.toast(s.compactRefused))
 }
 
 /**
@@ -474,6 +535,22 @@ export const register: Register = on => {
       </Box>
     )
 
+    // The Compact button opens the band: dim and inert until the context passes 350k tokens, then full ink
+    // (blue in the terminal). On Desktop a hover over it says its state and what the summary keeps.
+    const isReady = isCompactReady((await $.session.usage()).context.tokens)
+    const compactBox = (
+      <Box key="compact-tip" position="relative" flexShrink={0} marginRight={1}>
+        {e.surface !== 'terminal' && (
+          <Box position="absolute" top={0} left={0} width={44} display="none" hover={{ display: 'flex' }} borderStyle="round" borderColor={EMPTY} paddingX={1}>
+            <Text color={TEXT}>{s.compactTip(isReady)}</Text>
+          </Box>
+        )}
+        <Button key="compact" plain dimColor={!isReady} onPress={() => compactNow($, guard)}>
+          <Text {...(isReady ? { color: AUTO_BLUE } : { dimColor: true })}>{e.surface === 'terminal' ? ` ${COMPACT_MARK} ` : COMPACT_MARK}</Text>
+        </Button>
+      </Box>
+    )
+
     const effortBox = await effortControl()
     // At the right end of the row when it fits there, else wrapped to a row of its own, still at the right.
     // The surface's own layout decides: a column count guessed here missed Desktop's real width (2026-11-07).
@@ -486,6 +563,7 @@ export const register: Register = on => {
     // Narrow: the cache gets its own row under the usage blocks.
     return isTight ? (
       <Box flexDirection="column" paddingX={1}>
+        {compactBox}
         <Box flexDirection="row">
           {label}
           {usage}
@@ -495,6 +573,7 @@ export const register: Register = on => {
       </Box>
     ) : isWide ? (
       <Box flexDirection="row" flexWrap="wrap" paddingX={1} rowGap="xs">
+        {compactBox}
         {usage}
         {cacheBox}
         {effortRow}
@@ -502,6 +581,7 @@ export const register: Register = on => {
     ) : (
       <Box flexDirection="column" paddingX={1}>
         <Box flexDirection="row">
+          {compactBox}
           {label}
           {usage}
           {cacheBox}

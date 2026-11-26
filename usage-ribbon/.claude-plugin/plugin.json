@@ -1,7 +1,7 @@
 {
   "name": "usage-ribbon",
-  "version": "1.7.0",
-  "description": "A slim band above the prompt: how much of your 5-hour and 7-day usage is left, when each resets, and whether the prompt cache is warm or cold, with how long it stays warm; a switch compacts an idle context over 100k tokens before the cache goes cold; at the right end, the session's effort as five segments, each a press that jumps straight to its level through /effort.",
+  "version": "1.8.0",
+  "description": "A slim band above the prompt: a compact button, awake over 350k tokens of context, that runs /compact with instructions to keep what resuming at the same step needs; how much of your 5-hour and 7-day usage is left, when each resets, and whether the prompt cache is warm or cold, with how long it stays warm; a switch compacts an idle context over 100k tokens before the cache goes cold; at the right end, the session's effort as five segments, each a press that jumps straight to its level through /effort.",
   "author": { "name": "Songbird" },
   "license": "MIT",
   "keywords": ["usage", "rate-limit", "prompt-cache", "cost", "status", "mod", "claude-code"],

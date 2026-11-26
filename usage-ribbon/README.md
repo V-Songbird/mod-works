@@ -2,6 +2,7 @@
 
 A mod for Claude Code. It adds a slim band above the prompt that shows:
 
+- A compact button at the band's start, drawn as `⇊`. It stays dim and does nothing until the context passes 350k tokens. Then it turns full ink, blue in the terminal, and a press runs `/compact` now, with instructions for the summary. They ask it to keep the goal, the current step and the next action. They also ask for your corrections and approvals, decisions with reasons, and the files read or changed with their lines. Test results, failed approaches and exact errors stay too. The summary points to code by path instead of copying it, and leaves out what reloads by itself, such as CLAUDE.md. On Desktop, hovering the button says whether it is on and what it keeps. A press while it is dim shows a toast naming the 350k threshold. While a turn runs, a toast says it waits for the turn to end. The cost: one compaction request.
 - How much usage is left in each window the plan reports (7-day, 5-hour, a gateway's spend limit), and when each resets. A plan without a 5-hour window, such as Ultra, gets the 7-day meter alone.
 - Whether the prompt cache is warm or cold. While warm, the minutes it has left. Once cold, how long the session has been idle.
 - A switch beside the cache: a dim `○` while off, a `◉` while on, blue in the terminal. It is off until you press it, and stays as you left it in later sessions. On Desktop, hovering it shows a card saying what it does and whether it is on. When on, a session idle for 55 minutes with more than 100k tokens of context runs `/compact`, once, 5 minutes before the cache goes cold. Your next prompt then rewrites a short summary into the cache instead of the whole context. The cost: one compaction request, and the detail a summary drops.
@@ -23,9 +24,19 @@ The effort control has these limits:
 
 On some models, changing the effort rewrites the whole cached prompt. Claude Code already has an effort picker. The band adds a one-glance view beside the cache, and a jump straight to any level in one press.
 
-The band speaks Spanish when Claude Code's `language` setting names Spanish, such as `Español` or `es-MX`. Otherwise it speaks English.
+The band speaks English or Spanish. On the desktop app it follows the app's interface language. Elsewhere it follows Claude Code's `language` setting, such as `Español` or `es-MX`. Any other language gets English. To add a language, see [Add a language](#add-a-language).
 
-The band itself never calls a model. It reads the app's own numbers and draws them. Only the switch, when on, starts a compaction, which is a model request. An effort choice changes the level of requests you already send; it sends none of its own.
+The band itself never calls a model. It reads the app's own numbers and draws them. Only the Compact button and the switch, when on, start a compaction, which is a model request. An effort choice changes the level of requests you already send; it sends none of its own.
+
+## Add a language
+
+All of the band's words are in `hooks/register.tsx`. `EN` holds the English table and `ES` the Spanish one.
+
+1. Copy `ES`, name it after the language, such as `PT`, and type it `typeof EN`. Then the type check names any key you missed.
+2. Translate every value.
+3. Add it to `STRINGS` under its ISO 639-1 code: `{ en: EN, es: ES, pt: PT }`.
+
+Nothing else changes. The band then picks the language from a tag such as `pt-BR` or a name such as `Português` or `Portuguese`.
 
 ## Origin
 
