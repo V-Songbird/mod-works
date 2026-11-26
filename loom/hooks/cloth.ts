@@ -32,9 +32,13 @@ export type Layout = {
 
 export const VIEW_W = 1600
 export const VIEW_H = 1000
-/** One thread's pitch, and the side of one cell of the design, in viewBox units: about 4 points. */
-export const PITCH = 4
-const CELL = PITCH
+/**
+ * One thread's pitch in viewBox units: each tool call brings this much of the design into view. It is one and a half
+ * cells, so the cloth fills 1.5 times as fast as a thread a cell (owner, 2026-11-26) while the figures keep their size.
+ */
+export const PITCH = 6
+/** The side of one cell of the design, in viewBox units: about 4 points. */
+const CELL = 4
 /**
  * The cloth starts this far down, a little under the window's title bar (46 units tall). No wood above it: the warp
  * runs up from the cloth and fades into the window over `WARP_UP`, gone by about the title bar's middle.
@@ -42,7 +46,7 @@ const CELL = PITCH
 export const TOP = 62
 const WARP_UP = 40
 /** The cloth keeps its newest rows down to about half the window; older ones run up out of sight. */
-export const MAX_ROWS = 120
+export const MAX_ROWS = 80
 /** One warp end every this many units, the cloth's own fine sett. */
 export const WARP_PITCH = 4
 /**
@@ -123,22 +127,21 @@ export function turnOf(l: Layout, turn: number): { count: number; kind: Kind; is
 // Eight dye sets a hand loom would hold, each a ground (`k0`, also the warp), a figure (`k1`), an accent (`k2`) and a
 // second stripe (`k3`): indigo with gold, as in Mixtec brocade; oat linen with madder and walnut; natural cotton with
 // indigo; cochineal red with black; jade with marigold; black wool with magenta and turquoise; marigold with purple;
-// undyed grey wool with rust. Dark mode is the same cloth by lamplight: the ground dims, and the figure and accent stay
-// lit, at least 2.5 times the ground's contrast, so a figure never sinks into its ground. `g` is the window's ground.
+// undyed grey wool with rust. Dark mode is the same cloth by lamplight, tuned in OKLCH below (`tune`). `g` is the
+// window's ground.
 type Dyes = { g: string; k0: string; k1: string; k2: string; k3: string }
-const ROOM = { light: { g: '#ebe6dc' }, dark: { g: '#15171c' } }
-export const DYES: readonly { light: Omit<Dyes, 'g'>; dark: Omit<Dyes, 'g'> }[] = [
-  { light: { k0: '#5d6cae', k1: '#e2c17a', k2: '#efe7d4', k3: '#303b70' }, dark: { k0: '#26305e', k1: '#b8975a', k2: '#9a9384', k3: '#4d5ba3' } },
-  { light: { k0: '#dccfb3', k1: '#b5573a', k2: '#6d4a33', k3: '#3e5590' }, dark: { k0: '#3a342a', k1: '#c0603f', k2: '#9a785a', k3: '#6178c0' } },
-  { light: { k0: '#e9e2d2', k1: '#3f5197', k2: '#b5573a', k3: '#8a97c4' }, dark: { k0: '#2c2b28', k1: '#7286d6', k2: '#c06444', k3: '#4f5b8e' } },
-  { light: { k0: '#b3574a', k1: '#2e2724', k2: '#e8cd92', k3: '#6c2e27' }, dark: { k0: '#8a3c31', k1: '#140f0e', k2: '#d8b874', k3: '#4a1d17' } },
-  { light: { k0: '#2f7a74', k1: '#f0b45a', k2: '#f3ead8', k3: '#1d4f4b' }, dark: { k0: '#1d4a46', k1: '#d09a4a', k2: '#b0aa9a', k3: '#0f2e2b' } },
-  { light: { k0: '#2b2628', k1: '#c2366e', k2: '#4fb3a9', k3: '#e2cf9e' }, dark: { k0: '#302a33', k1: '#c43d74', k2: '#46a69c', k3: '#a8976c' } },
-  { light: { k0: '#e7b54a', k1: '#5a2d6e', k2: '#b23d28', k3: '#8a5a1e' }, dark: { k0: '#5e4519', k1: '#c9a2e6', k2: '#e07a5c', k3: '#2a1c08' } },
-  { light: { k0: '#cfcac0', k1: '#8c3b26', k2: '#3a3a3a', k3: '#6b7a5e' }, dark: { k0: '#3a3834', k1: '#cf6c4f', k2: '#9c978d', k3: '#76866a' } },
+type DyeSet = { light: Omit<Dyes, 'g'>; dark: Omit<Dyes, 'g'> }
+const ROOM = { light: { g: '#ebe6dc' } }
+const HAND: readonly Omit<Dyes, 'g'>[] = [
+  { k0: '#5d6cae', k1: '#e2c17a', k2: '#efe7d4', k3: '#303b70' },
+  { k0: '#dccfb3', k1: '#b5573a', k2: '#6d4a33', k3: '#3e5590' },
+  { k0: '#e9e2d2', k1: '#3f5197', k2: '#b5573a', k3: '#8a97c4' },
+  { k0: '#b3574a', k1: '#2e2724', k2: '#e8cd92', k3: '#6c2e27' },
+  { k0: '#2f7a74', k1: '#f0b45a', k2: '#f3ead8', k3: '#1d4f4b' },
+  { k0: '#2b2628', k1: '#c2366e', k2: '#4fb3a9', k3: '#e2cf9e' },
+  { k0: '#e7b54a', k1: '#5a2d6e', k2: '#b23d28', k3: '#8a5a1e' },
+  { k0: '#cfcac0', k1: '#8c3b26', k2: '#3a3a3a', k3: '#6b7a5e' },
 ]
-
-type DyeSet = (typeof DYES)[number]
 
 const rgbOf = (h: string): number[] => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))
 const hexOf = (c: number[]): string => '#' + c.map(v => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, '0')).join('')
@@ -202,36 +205,94 @@ const FIGURES = [
   '#f0b45a', // saffron
 ]
 
+/** A color as OKLCH: lightness 0 to 1, chroma from 0 (a gray), hue in degrees. */
+type Lch = [number, number, number]
+const toLinear = (v: number): number => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+const toGamma = (v: number): number => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055)
+export function lchOf(hex: string): Lch {
+  const [r, g, b] = rgbOf(hex).map(v => toLinear(v / 255)) as [number, number, number]
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+  const L = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s
+  const A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s
+  const B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s
+  return [L, Math.hypot(A, B), ((Math.atan2(B, A) * 180) / Math.PI + 360) % 360]
+}
+/** The hex of an OKLCH color, its chroma eased down until it fits in sRGB. */
+export function hexOfLch([L, C, h]: Lch): string {
+  for (let c = C; ; c = Math.max(0, c - 0.004)) {
+    const [A, B] = [c * Math.cos((h * Math.PI) / 180), c * Math.sin((h * Math.PI) / 180)]
+    const l = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3
+    const m = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3
+    const s = (L - 0.0894841775 * A - 1.291485548 * B) ** 3
+    const rgb = [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s]
+    if (c === 0 || rgb.every(v => v >= -0.001 && v <= 1.001)) return hexOf(rgb.map(v => toGamma(Math.min(1, Math.max(0, v))) * 255))
+  }
+}
+
+/** Below this chroma a dye reads as a neutral (cream, gray, black), which sits with any hue. */
+const NEUTRAL = 0.05
+const hueGap = (a: number, b: number): number => {
+  const d = Math.abs(a - b) % 360
+  return d > 180 ? 360 - d : d
+}
 /**
- * A light dye set by lamplight: the ground dims toward the room, and the figure and accent are brightened until they
- * stand 2.5 apart from it again.
+ * The harmony rule: two colored dyes go together when their hues are analogous (within 45°) or about opposite (150° to
+ * 210°); anything between clashes, as a navy ground did with a red figure (owner, 2026-11-26).
  */
-const lamplight = (d: Omit<Dyes, 'g'>): DyeSet => {
-  const k0 = blend(d.k0, ROOM.dark.g, 0.75)
-  const toward = luminance(k0) < 0.18 ? '#ffffff' : '#000000'
+export const clashes = (x: Lch, y: Lch): boolean => x[1] > NEUTRAL && y[1] > NEUTRAL && hueGap(x[2], y[2]) > 45 && hueGap(x[2], y[2]) < 150
+
+/** A dye stepped lighter or darker, away from its ground, until it stands `min` apart from it. */
+const standOff = (dye: string, ground: string, min: number): string => liftOff(dye, ground, min, luminance(dye) >= luminance(ground) ? '#ffffff' : '#000000')
+
+/**
+ * A dye set tuned in OKLCH, light and dark from one source. Each dye keeps its hue; chroma is held to its part, so the
+ * ground, which covers the most, stays calm (at most 0.08 in light) and the figures carry the color (at most 0.14).
+ * Where the ground clashes with a figure or the accent, the ground turns all but neutral, since a neutral sits with
+ * any hue. By lamplight the ground is a deep, low tone (lightness 0.27, chroma at most 0.035) and the figures are lit
+ * (lightness at least 0.74), so the dark cloth is never muddy. Each figure then stands at least 2.5 from its ground,
+ * the second stripe 1.5.
+ */
+const tune = (d: Omit<Dyes, 'g'>): DyeSet => {
+  const [g, f, a, s] = [d.k0, d.k1, d.k2, d.k3].map(lchOf) as [Lch, Lch, Lch, Lch]
+  const isClash = clashes(g, f) || clashes(g, a)
+  const groundC = (most: number): number => Math.min(g[1], isClash ? 0.015 : most)
+  const light = { k0: hexOfLch([g[0], groundC(0.08), g[2]]) }
+  const dark = { k0: hexOfLch([0.27, groundC(0.035), g[2]]) }
   return {
-    light: d,
+    light: {
+      ...light,
+      k1: standOff(hexOfLch([f[0], Math.min(f[1], 0.14), f[2]]), light.k0, 2.5),
+      k2: standOff(hexOfLch([a[0], Math.min(a[1], 0.14), a[2]]), light.k0, 2.5),
+      k3: standOff(hexOfLch([s[0], Math.min(s[1], 0.08), s[2]]), light.k0, 1.4),
+    },
     dark: {
-      k0,
-      k1: liftOff(blend(d.k1, ROOM.dark.g, 0.15), k0, 2.6, toward),
-      k2: liftOff(blend(d.k2, ROOM.dark.g, 0.15), k0, 2.6, toward),
-      k3: liftOff(blend(d.k3, ROOM.dark.g, 0.4), k0, 1.5, toward),
+      ...dark,
+      k1: standOff(hexOfLch([Math.max(f[0], 0.74), Math.min(f[1], 0.12), f[2]]), dark.k0, 2.6),
+      k2: standOff(hexOfLch([Math.max(a[0], 0.74), Math.min(a[1], 0.12), a[2]]), dark.k0, 2.6),
+      k3: standOff(hexOfLch([0.37, Math.min(s[1], 0.04), s[2]]), dark.k0, 1.5),
     },
   }
 }
 
+/** The eight dye sets chosen by hand, tuned. */
+export const DYES: readonly DyeSet[] = HAND.map(d => tune(d))
+
 /**
  * Every further dye set, one for each ground and figure dye that stand at least 2.5 apart, in a fixed order, so a seed
- * always draws the same cloth. Its accent is the next dye on the shelf that stands out from both; its second stripe a
- * blend of ground and figure.
+ * always draws the same cloth. Its accent is the next dye on the shelf that stands out from both and keeps the harmony
+ * rule with them; its second stripe a blend of ground and figure. A ground and figure that clash are left off the shelf.
  */
 const DRAWN: readonly DyeSet[] = GROUNDS.flatMap(g =>
   FIGURES.flatMap((f, fi): DyeSet[] => {
-    if (contrastOf(g, f) < 2.5) return []
-    const a = FIGURES.map((_, i) => FIGURES[(fi + 7 + i) % FIGURES.length]!).find(c => c !== f && contrastOf(g, c) >= 2.5 && contrastOf(f, c) >= 1.5)
+    if (contrastOf(g, f) < 2.5 || clashes(lchOf(g), lchOf(f))) return []
+    const a = FIGURES.map((_, i) => FIGURES[(fi + 7 + i) % FIGURES.length]!).find(
+      c => c !== f && contrastOf(g, c) >= 2.5 && contrastOf(f, c) >= 1.5 && !clashes(lchOf(g), lchOf(c)) && !clashes(lchOf(f), lchOf(c)),
+    )
     if (!a) return []
     const s = contrastOf(g, blend(g, f, 0.55)) >= 1.4 ? blend(g, f, 0.55) : blend(g, f, 0.8)
-    return [lamplight({ k0: g, k1: f, k2: a, k3: s })]
+    return [tune({ k0: g, k1: f, k2: a, k3: s })]
   }),
 )
 
@@ -257,7 +318,7 @@ export const THEMES: readonly { name: string; dyes: DyeSet; motifs: readonly Mot
   ['night castle: crimson crosses on violet stone', { k0: '#2a1a2e', k1: '#d04545', k2: '#d8c8a0', k3: '#4a2f50' }, ['cross', 'fret', 'flame', 'laceDiamond']],
   ['arcade night: pixel stars and blocks on black', { k0: '#0e0e1e', k1: '#f2d23a', k2: '#4ad06a', k3: '#2a2a52' }, ['blocks', 'rings', 'checks', 'star5']],
   ['bridal lace: tulle, bobbinet and fans on ivory', { k0: '#f1ebdf', k1: '#7a5c48', k2: '#a8384c', k3: '#c8b99c' }, ['tulle', 'bobbinet', 'fan', 'laceDiamond', 'scallops', 'hemstitch']],
-].map(([name, dyes, motifs]) => ({ name: name as string, dyes: lamplight(dyes as Omit<Dyes, 'g'>), motifs: motifs as Motif[] }))
+].map(([name, dyes, motifs]) => ({ name: name as string, dyes: tune(dyes as Omit<Dyes, 'g'>), motifs: motifs as Motif[] }))
 
 /** Every dye set a cloth may take: the eight above, chosen by hand, the themes', then the ones drawn from the shelf. */
 export const PALETTES: readonly DyeSet[] = [...DYES, ...THEMES.map(t => t.dyes), ...DRAWN]
@@ -276,10 +337,17 @@ export function themeOf(seed: number): (typeof THEMES)[number] | undefined {
   return THEMES[paletteIndexOf(seed) - DYES.length]
 }
 
+/**
+ * The window's ground by lamplight: a neutral near-black with a hint of the cloth's ground, the same as the app's
+ * lowest surface. A fixed blue-black sat badly beside a red cloth (owner, 2026-11-26).
+ */
+export const NIGHT = '#171717'
+export const NIGHT_TINT = 0.08
+
 /** The dyes of a seed's cloth, light and dark: one source for the Svg and for any other drawing of it. */
 export function dyesOf(seed: number): { light: Dyes; dark: Dyes } {
   const d = PALETTES[paletteIndexOf(seed)]!
-  return { light: { ...ROOM.light, ...d.light }, dark: { ...ROOM.dark, ...d.dark } }
+  return { light: { ...ROOM.light, ...d.light }, dark: { ...d.dark, g: blend(NIGHT, d.dark.k0, NIGHT_TINT) } }
 }
 
 /**
@@ -804,18 +872,25 @@ export function marksOf(seed: number, w: Woven): Mark[] {
       const b = Math.min(y1, to)
       return b > a ? [at(a), b - a] : undefined
     }
+    // A band's marks go top to bottom, the figure between the stripes above and below it, so a new thread only ever adds
+    // marks after the ones already woven.
     bandsTo(seed, to).forEach((band, i) => {
-      for (const s of band.stripes) {
-        const c = clip(band.top + s.y, band.top + s.y + s.h)
-        if (c) marks.push({ y: c[0], h: c[1], paint: 'stripe', dye: s.dye, opacity: 1 })
-      }
       const f = band.figure
-      if (!f) return
-      const y0 = band.top + f.y
-      const c = clip(y0, y0 + f.grid.h * CELL)
-      if (!c) return
-      const pattern = `f-${i}`
-      marks.push({ y: c[0], h: c[1], paint: 'figure', opacity: 1, pattern, def: figurePattern(pattern, f.grid, f.gap, -f.shift, at(y0)) })
+      const stripes = (above: boolean): void => {
+        for (const s of band.stripes) {
+          if (f && s.y < f.y !== above) continue
+          const c = clip(band.top + s.y, band.top + s.y + s.h)
+          if (c) marks.push({ y: c[0], h: c[1], paint: 'stripe', dye: s.dye, opacity: 1 })
+        }
+      }
+      stripes(true)
+      if (f) {
+        const y0 = band.top + f.y
+        const c = clip(y0, y0 + f.grid.h * CELL)
+        const pattern = `f-${i}`
+        if (c) marks.push({ y: c[0], h: c[1], paint: 'figure', opacity: 1, pattern, def: figurePattern(pattern, f.grid, f.gap, -f.shift, at(y0)) })
+        stripes(false)
+      }
     })
     marks.push({ y: top, h: fellY - top, paint: 'grain', opacity: 1 })
     // The fell's edge casts a soft shadow on the warp, so the cloth ends as cloth, not as a cut.

@@ -2,8 +2,11 @@
  * threads, and whether the last turn's beat has packed them in (1) until the next thread is laid. */
 export type Loom = { rows: string; folds: number; loose: string; beat: 0 | 1 }
 
-/** The person's choices, kept across sessions: the theme on or off, its motion, its sound, and a fixed seed or none. */
-export type Prefs = { isOn: boolean; motion: boolean; sound: boolean; seed: number | null }
+/**
+ * The person's choices, kept across sessions: the theme on or off, its motion, its sound, whether it tints the app's
+ * colors, and a fixed seed or none.
+ */
+export type Prefs = { isOn: boolean; motion: boolean; sound: boolean; colors: boolean; seed: number | null }
 
 declare module 'claude-code' {
   interface PluginState {

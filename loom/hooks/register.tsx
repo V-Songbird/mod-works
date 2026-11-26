@@ -20,7 +20,7 @@ const MAX_STORED = 3000
 const KEEP_SESSIONS = 30
 const NOTE_MS = 8000
 
-const DEFAULT_PREFS: Prefs = { isOn: true, motion: true, sound: true, seed: null }
+const DEFAULT_PREFS: Prefs = { isOn: true, motion: true, sound: true, colors: true, seed: null }
 const EMPTY: Loom = { rows: '', folds: 0, loose: '', beat: 0 }
 
 const loom = atom({ plugin: 'loom', key: 'loom' } as const, EMPTY, { shape: 'loom-1' })
@@ -50,12 +50,14 @@ export const EN = {
   soundOn: 'Sound on: turn on the speaker in the session’s title bar to hear it.',
   soundOff: 'Sound off: the loom is silent.',
   soundRefused: 'The app did not take the theme’s sound, so the loom is silent.',
+  colorsOn: 'Colors on: the app takes a hint of the cloth’s dyes.',
+  colorsOff: 'Colors off: the cloth stays behind the conversation and the app keeps its own colors.',
   seedSet: (n: number) => `Seed ${n}: the cloth is redrawn from it.`,
   seedSession: 'Seed from this session again.',
   help: (state: string) =>
-    `${state}\n/loom on · /loom off · /loom motion on|off · /loom sound on|off · /loom seed <number>|session`,
+    `${state}\n/loom on · /loom off · /loom motion on|off · /loom sound on|off · /loom colors on|off · /loom seed <number>|session`,
   state: (p: Prefs) =>
-    `Loom ${p.isOn ? 'on' : 'off'}; motion ${p.motion ? 'on' : 'off'}; sound ${p.sound ? 'on' : 'off'}; seed ${p.seed ?? 'from the session'}.`,
+    `Loom ${p.isOn ? 'on' : 'off'}; motion ${p.motion ? 'on' : 'off'}; sound ${p.sound ? 'on' : 'off'}; colors ${p.colors ? 'on' : 'off'}; seed ${p.seed ?? 'from the session'}.`,
   unknown: (arg: string) => `No such option: ${arg}.`,
 }
 
@@ -78,11 +80,14 @@ export const ES: typeof EN = {
   soundOn: 'Sonido encendido: prende la bocina en la barra de título de la sesión para oírlo.',
   soundOff: 'Sonido apagado: el telar queda en silencio.',
   soundRefused: 'La app no aceptó el sonido del tema, así que el telar queda en silencio.',
+  colorsOn: 'Colores encendidos: la app toma un toque de los tintes de la tela.',
+  colorsOff: 'Colores apagados: la tela se queda detrás de la conversación y la app conserva sus colores.',
   seedSet: n => `Semilla ${n}: la tela se vuelve a dibujar con ella.`,
   seedSession: 'Semilla de esta sesión otra vez.',
-  help: state => `${state}\n/loom on · /loom off · /loom motion on|off · /loom sound on|off · /loom seed <número>|session`,
+  help: state =>
+    `${state}\n/loom on · /loom off · /loom motion on|off · /loom sound on|off · /loom colors on|off · /loom seed <número>|session`,
   state: p =>
-    `Telar ${p.isOn ? 'encendido' : 'apagado'}; movimiento ${p.motion ? 'encendido' : 'apagado'}; sonido ${p.sound ? 'encendido' : 'apagado'}; semilla ${p.seed ?? 'de la sesión'}.`,
+    `Telar ${p.isOn ? 'encendido' : 'apagado'}; movimiento ${p.motion ? 'encendido' : 'apagado'}; sonido ${p.sound ? 'encendido' : 'apagado'}; colores ${p.colors ? 'encendidos' : 'apagados'}; semilla ${p.seed ?? 'de la sesión'}.`,
   unknown: arg => `No existe esa opción: ${arg}.`,
 }
 
@@ -139,7 +144,7 @@ async function setTheme($: EngineInterface): Promise<[ThemeResult, boolean]> {
   // the still picture alone for a second or more before the shader starts, with the cloth whole under the column; a
   // glass at 0.45 showed it there as a blurred band, so the glass is thick enough to all but hide it. The panel keeps its
   // own color, so it suits light and dark alike. The app's own colors come from the same dyes, where Desktop paints them.
-  const colors = colorsOf(await read($, seed))
+  const colors = p.colors ? colorsOf(await read($, seed)) : undefined
   const base: ThemeSetArgs = { backdrop: { scene: SCENE, glass: { blur: 6, opacity: 0.85 } }, ...(colors ? { colors } : {}) }
   if (p.sound) {
     const withSound: ThemeSetArgs = { ...base, sound: soundFor(tierOf(countOf(l).turns + l.folds)) }
@@ -277,6 +282,11 @@ async function command($: EngineInterface, args: string): Promise<string> {
     const [, isRefused] = p.isOn ? await setTheme($) : [undefined, false]
     return value === 'off' ? S.soundOff : isRefused ? S.soundRefused : S.soundOn
   }
+  if (word === 'colors' && (value === 'on' || value === 'off')) {
+    const p = await save({ colors: value === 'on' })
+    if (p.isOn) await setTheme($)
+    return value === 'on' ? S.colorsOn : S.colorsOff
+  }
   if (word === 'seed' && value) {
     const n = value === 'session' ? null : Number.parseInt(value, 10)
     if (n !== null && !(Number.isFinite(n) && n >= 0)) return S.unknown(`${word} ${value}`)
@@ -302,7 +312,7 @@ export const register: Register = on => {
     // On its own, so a fault in the start still leaves the person `/loom off`.
     try {
       const S = await stringsOf($)
-      await $.command.register({ name: 'loom', description: S.description, argumentHint: 'on|off|motion|sound|seed' })
+      await $.command.register({ name: 'loom', description: S.description, argumentHint: 'on|off|motion|sound|colors|seed' })
     } catch (err) {
       $.ui.log(`loom: ${message(err)}`, { to: 'debug' })
     }
