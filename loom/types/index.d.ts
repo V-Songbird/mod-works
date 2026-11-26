@@ -15,12 +15,14 @@ declare module 'claude-code' {
       prefs: Prefs
       /** The seed the cloth is drawn from: the person's, or one from the session id. */
       seed: number
-      /** The interface language, read at session start and again when a desktop window attaches. */
-      lang: 'en' | 'es'
+      /** The interface language's code in the mod's STRINGS (`en`, `es`), read at session start and again when a desktop window attaches. */
+      lang: string
       /** True where the session's surface is the terminal, which draws no backdrop. */
       isTerminal: boolean
       /** How many press notes have been pinned, so only the newest one's timer takes the note back. */
       notes: number
+      /** 1 from the session's start until its first turn is woven in: the frame around the conversation opens slowly. */
+      intro: 0 | 1
     }
   }
 }

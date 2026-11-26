@@ -6,7 +6,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, ThemeResult, ThemeSetArgs } from 'claude-code'
 
 import type { Loom, Prefs } from '../types'
-import { clothSvg, countOf, fold, kindOf, layout, seedOf, threadAt, turnOf } from './cloth'
+import { clothSvg, countOf, fold, kindOf, layout, PITCH, placeOf, seedOf, threadAt, turnOf, VIEW_H } from './cloth'
 import { colorsOf } from './colors'
 import type { Kind, Woven } from './cloth'
 import { soundFor, tierOf } from './sound'
@@ -19,6 +19,8 @@ const MAX_STORED = 3000
 /** How many sessions keep their cloth in the store. */
 const KEEP_SESSIONS = 30
 const NOTE_MS = 8000
+/** At most this many of a turn's threads lie loose under the fell at once, as many as the shader's `loose` holds. */
+const LOOSE_MOST = 48
 
 const DEFAULT_PREFS: Prefs = { isOn: true, motion: true, sound: true, colors: true, seed: null }
 const EMPTY: Loom = { rows: '', folds: 0, loose: '', beat: 0 }
@@ -26,9 +28,10 @@ const EMPTY: Loom = { rows: '', folds: 0, loose: '', beat: 0 }
 const loom = atom({ plugin: 'loom', key: 'loom' } as const, EMPTY, { shape: 'loom-1' })
 const prefs = atom({ plugin: 'loom', key: 'prefs' } as const, DEFAULT_PREFS)
 const seed = atom({ plugin: 'loom', key: 'seed' } as const, 0)
-const lang = atom({ plugin: 'loom', key: 'lang' } as const, 'en' as 'en' | 'es')
+const lang = atom({ plugin: 'loom', key: 'lang' } as const, 'en' as string)
 const isTerminal = atom({ plugin: 'loom', key: 'isTerminal' } as const, false)
 const notes = atom({ plugin: 'loom', key: 'notes' } as const, 0)
+const intro = atom({ plugin: 'loom', key: 'intro' } as const, 1 as 0 | 1)
 
 /** What the mod says, by language. English is the complete base. */
 export const EN = {
@@ -91,44 +94,57 @@ export const ES: typeof EN = {
   unknown: arg => `No existe esa opción: ${arg}.`,
 }
 
-/** Whether a language value names Spanish: a BCP 47 tag such as "es-419", or free text such as "Español". */
-export const isSpanish = (v: unknown): boolean => {
-  if (typeof v !== 'string') return false
-  const t = v.trim().toLowerCase()
-  return /^es(?:$|[-_])/.test(t) || t.startsWith('español') || t.startsWith('espanol') || t.startsWith('spanish')
+/**
+ * Every language the loom speaks, by its ISO 639-1 code. English is the complete base. To add a language, write its
+ * table beside ES, typed `typeof EN` so a missing key fails the type check, and add it here; nothing else changes.
+ */
+export const STRINGS: Record<string, typeof EN> = { en: EN, es: ES }
+
+const bare = (s: string): string => s.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase()
+
+/**
+ * The code in STRINGS a language value names: a BCP 47 tag such as "es-419", or its name in English or in any language
+ * of STRINGS, such as "Español", "Spanish" or "inglés", accents optional.
+ */
+export const languageCodeOf = (v: unknown): string | undefined => {
+  if (typeof v !== 'string') return undefined
+  const t = bare(v)
+  const codes = Object.keys(STRINGS)
+  return codes.find(c => new RegExp(`^${c}(?:$|[-_])`).test(t) || [...codes, c].some(d => t.startsWith(bare(new Intl.DisplayNames([d], { type: 'language' }).of(c)!))))
 }
 
 /**
  * Desktop's interface language (`locale` in its config.json) outside the terminal, else the `language` setting; English
  * by default. Desktop starts its sessions through the SDK, whose `surface` is null, so only the terminal is ruled out.
  */
-async function languageOf($: EngineInterface, surface: string | null): Promise<'en' | 'es'> {
+async function languageOf($: EngineInterface, surface: string | null): Promise<string> {
   try {
     if (surface === 'terminal') throw new Error('in the terminal')
     const appData = await $.env.get('APPDATA')
     const home = await $.env.get('HOME')
     const config = appData ? `${appData}/Claude/config.json` : home ? `${home}/Library/Application Support/Claude/config.json` : ''
     const locale: unknown = config && JSON.parse(String(await $.fs.read(config))).locale
-    if (typeof locale === 'string' && locale.trim()) return isSpanish(locale) ? 'es' : 'en'
+    if (typeof locale === 'string' && locale.trim()) return languageCodeOf(locale) ?? 'en'
   } catch {}
   try {
-    return isSpanish(await $.settings.read({ key: 'language' })) ? 'es' : 'en'
+    return languageCodeOf(await $.settings.read({ key: 'language' })) ?? 'en'
   } catch {
     return 'en'
   }
 }
 
 async function stringsOf($: EngineInterface): Promise<typeof EN> {
-  return (await read($, lang)) === 'es' ? ES : EN
+  return STRINGS[await read($, lang)] ?? EN
 }
 
 const message = (err: unknown): string => (err instanceof Error ? err.message : String(err))
 
 /** The scene's markup, built once per cloth: the Backdrop hook answers from it. */
 let cached = { key: '', svg: '' }
-function sceneOf(s: number, w: Woven, title: string): string {
-  const key = `${s}|${w.folds}|${w.rows}|${title}`
-  if (cached.key !== key) cached = { key, svg: clothSvg(s, w, title) }
+function sceneOf(s: number, w: Woven, title: string, loose: number): string {
+  // Turn marks change no row: without them a turn with no thread leaves the source, and the running shader, alone.
+  const key = `${s}|${w.folds}|${w.rows.replaceAll('|', '')}|${title}|${loose}`
+  if (cached.key !== key) cached = { key, svg: clothSvg(s, w, title, loose) }
   return cached.svg
 }
 
@@ -145,7 +161,9 @@ async function setTheme($: EngineInterface): Promise<[ThemeResult, boolean]> {
   // glass at 0.45 showed it there as a blurred band, so the glass is thick enough to all but hide it. The panel keeps its
   // own color, so it suits light and dark alike. The app's own colors come from the same dyes, where Desktop paints them.
   const colors = p.colors ? colorsOf(await read($, seed)) : undefined
-  const base: ThemeSetArgs = { backdrop: { scene: SCENE, glass: { blur: 6, opacity: 0.85 } }, ...(colors ? { colors } : {}) }
+  // The glass lets the cloth show through only faintly (owner, 2026-11-26). A loom with no glass, woven only beside the
+  // column, was tried and dropped. Under a theme's glass Desktop 6.28899 draws a reply's links in the text's color.
+  const base: ThemeSetArgs = { backdrop: { scene: SCENE, glass: { blur: 6, opacity: 0.92 } }, ...(colors ? { colors } : {}) }
   if (p.sound) {
     const withSound: ThemeSetArgs = { ...base, sound: soundFor(tierOf(countOf(l).turns + l.folds)) }
     try {
@@ -180,6 +198,7 @@ async function start($: EngineInterface, surface: string | null): Promise<void> 
   const language = await languageOf($, surface)
   await update($, lang, () => language)
   await update($, isTerminal, () => surface === 'terminal')
+  await update($, intro, () => 1 as const)
   const saved: unknown = await $.store.get('prefs')
   const p: Prefs = { ...DEFAULT_PREFS, ...(saved && typeof saved === 'object' ? (saved as Partial<Prefs>) : {}) }
   await update($, prefs, () => p)
@@ -230,6 +249,8 @@ async function absorb($: EngineInterface, count: number): Promise<void> {
     return { rows, folds, loose: rest, beat: rest ? 0 : 1 }
   })
   await persist($, l)
+  // The still changes now, and Desktop starts a new shader for it: that one opens its frame at once.
+  await update($, intro, () => 0 as const)
   $.ui.invalidate('ui.render')
   const p = await read($, prefs)
   if (p.isOn && p.sound && tierOf(countOf(l).turns + l.folds) !== tierBefore) await setTheme($)
@@ -366,18 +387,28 @@ export const register: Register = on => {
     const ui = $.ui.resolve(e)
     if (!('Svg' in ui)) return next(e)
     // One wait for all four, so the answer comes back as soon as it can.
-    const [l, p, s, S] = await Promise.all([read($, loom), read($, prefs), read($, seed), stringsOf($)])
-    // The still draws this turn's threads already woven, each in the row it will become; the shader hides them under
-    // bare warp below `fell` and reads each loose thread's dyes from them, so a thread never changes as it is beaten in.
-    const spun: Woven = { rows: l.rows + l.loose, folds: l.folds }
-    const still = <ui.Svg source={sceneOf(s, spun, S.alt)} alt={S.alt} />
-    if (!p.motion || !('Shader' in ui)) return still
+    const [l, p, s, S, isIntro] = await Promise.all([read($, loom), read($, prefs), read($, seed), stringsOf($), read($, intro)])
+    if (!p.motion || !('Shader' in ui)) {
+      // With no shader the still is the whole view: it draws this turn's threads in the rows they will become, each set
+      // apart from the next by bare warp, so they read as loose while the turn runs (a still that showed them woven
+      // looked finished; owner, 2026-11-26).
+      const spun: Woven = { rows: l.rows + l.loose, folds: l.folds }
+      const loose = Math.min(l.loose.length, LOOSE_MOST, layout(spun).threads.length)
+      return <ui.Svg source={sceneOf(s, spun, S.alt, loose)} alt={S.alt} />
+    }
+    // Under the shader the still holds the woven cloth alone, so it changes only when a turn's rows are woven in.
+    // Desktop 6.28899 stops the shader on every new Svg source and starts another after a second or more of the Svg
+    // alone; a still that changed with each tool call kept the loom frozen through a working turn. A turn's threads,
+    // and the cloth rolling up to make room for them, reach the running shader as `values`.
     const { Shader } = ui
-    const at = layout(spun)
-    const fell = at.fell - Math.min(l.loose.length, at.threads.length) * at.row
+    const loose = Math.min(l.loose.length, LOOSE_MOST)
+    const place = placeOf(layout(l), loose, l.beat)
     return (
-      <Shader module="./loom.ts" values={{ top: at.top, fell, end: at.fell, row: at.row, loose: Math.min(48, l.loose.length), beat: l.beat }}>
-        {still}
+      <Shader
+        module="./loom.ts"
+        values={{ fell: place.fell / VIEW_H, lift: (place.lift * PITCH) / VIEW_H, shift: place.shift / VIEW_H, loose, beat: l.beat, intro: isIntro }}
+      >
+        <ui.Svg source={sceneOf(s, l, S.alt, 0)} alt={S.alt} />
       </Shader>
     )
   }).catch(($, e, next) => next(e))
@@ -385,9 +416,10 @@ export const register: Register = on => {
   on('ui.pointer', async ($, e, next) => {
     if (e.scene !== SCENE) return next(e)
     try {
-      const l = await read($, loom)
-      const at = layout(l)
-      const t = threadAt(at, e.y)
+      const [l, p] = await Promise.all([read($, loom), read($, prefs)])
+      // As the Backdrop hook lays it out: under the shader the woven cloth, lifted to make room for the loose threads.
+      const at = layout(p.motion ? l : { rows: l.rows + l.loose, folds: l.folds })
+      const t = p.motion ? threadAt(at, e.y, Math.min(l.loose.length, LOOSE_MOST), l.beat) : threadAt(at, e.y)
       if (t) {
         const c = turnOf(at, t.turn)
         await note($, (await stringsOf($)).turn(t.turn, c.count, c.kind, c.isAll))

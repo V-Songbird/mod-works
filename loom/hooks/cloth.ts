@@ -40,21 +40,21 @@ export const PITCH = 6
 /** The side of one cell of the design, in viewBox units: about 4 points. */
 const CELL = 4
 /**
- * The cloth starts this far down, a little under the window's title bar (46 units tall). No wood above it: the warp
- * runs up from the cloth and fades into the window over `WARP_UP`, gone by about the title bar's middle.
+ * The cloth hangs centred in the window and grows up and down alike, as a box of the window's full height with 10%
+ * padding above and below would: at most the middle 80% (owner's sketch, 2026-11-26). It fills that box before any of
+ * it runs up out of sight.
  */
-export const TOP = 62
-const WARP_UP = 40
-/** The cloth keeps its newest rows down to about half the window; older ones run up out of sight. */
-export const MAX_ROWS = 80
+export const PAD = 100
+export const MAX_ROWS = Math.floor((VIEW_H - 2 * PAD) / PITCH)
 /** One warp end every this many units, the cloth's own fine sett. */
 export const WARP_PITCH = 4
 /**
- * Bare warp hangs this far below the fell and has faded into the window by its end, never past `WARP_END`, 70% of the
- * window's height, as `loom.ts` holds it. No wood below the cloth: the warp simply fades.
+ * Bare warp runs this far past the cloth, below the fell and above its top alike, out into the window's margins, and
+ * has faded by its end, never past the window's edge, as `loom.ts` holds it. No wood: the warp simply fades. Kept out
+ * of the margins it hardly showed (owner's screenshot, 2026-11-26).
  */
 export const WARP_RUN = 300
-export const WARP_END = 700
+export const WARP_END = VIEW_H
 
 const KINDS: Record<Kind, true> = { r: true, e: true, x: true, a: true, m: true, o: true }
 
@@ -95,18 +95,34 @@ export function layout(w: Woven): Layout {
   const shown = all.slice(-MAX_ROWS)
   // Cloth woven before a compaction has run up out of sight too: a fixed stretch of the design per folded turn.
   const wound = (all.length - shown.length) * PITCH + w.folds * 9 * PITCH
-  const top = TOP
+  const top = (VIEW_H - shown.length * PITCH) / 2
   const threads = shown.map((t, i) => ({ top: top + i * PITCH, bottom: top + (i + 1) * PITCH, ...t }))
   return { top: top / VIEW_H, fell: (top + shown.length * PITCH) / VIEW_H, row: PITCH / VIEW_H, threads, offset: wound }
 }
 
 /**
+ * Where the shader shows the woven cloth while `loose` threads lie under the fell, in viewBox units. The loose
+ * threads lie apart as `loom.ts` spaces them (packed to one row each on the beat), and the woven cloth with them stays
+ * centred: it is shown `shift` higher than the Svg draws it. Past `MAX_ROWS` the oldest `lift` rows run up out of sight.
+ */
+export function placeOf(l: Layout, loose: number, beat = 0): { lift: number; shift: number; top: number; fell: number } {
+  const n = l.threads.length
+  const spacing = beat ? 1 : 1.6 - 0.5 * Math.min(Math.max((loose - 8) / 8, 0), 1)
+  const reach = Math.ceil(loose * spacing)
+  const lift = Math.max(0, Math.min(n, n + reach - MAX_ROWS))
+  const top = Math.max(PAD, (VIEW_H - (n - lift + reach) * PITCH) / 2)
+  return { lift, shift: l.top * VIEW_H - top, top, fell: top + (n - lift) * PITCH }
+}
+
+/**
  * The thread nearest a press, `y` from the window's top (0) to its foot (1); undefined over bare warp. A press comes in
  * steps of 1/64 of the height, wider than a thread, so the nearest thread within half a step answers, and the note
- * names its turn rather than the thread itself.
+ * names its turn rather than the thread itself. The cloth is read where `placeOf` shows it for `loose` threads.
  */
-export function threadAt(l: Layout, y: number): Layout['threads'][number] | undefined {
-  const u = y * VIEW_H
+export function threadAt(l: Layout, y: number, loose = 0, beat = 0): Layout['threads'][number] | undefined {
+  const at = placeOf(l, loose, beat)
+  if (y * VIEW_H < at.top) return undefined
+  const u = y * VIEW_H + at.lift * PITCH + at.shift
   let best: Layout['threads'][number] | undefined
   for (const t of l.threads) {
     const d = Math.abs(u - (t.top + t.bottom) / 2)
@@ -128,7 +144,7 @@ export function turnOf(l: Layout, turn: number): { count: number; kind: Kind; is
 // second stripe (`k3`): indigo with gold, as in Mixtec brocade; oat linen with madder and walnut; natural cotton with
 // indigo; cochineal red with black; jade with marigold; black wool with magenta and turquoise; marigold with purple;
 // undyed grey wool with rust. Dark mode is the same cloth by lamplight, tuned in OKLCH below (`tune`). `g` is the
-// window's ground.
+// ground the app's colors take; the scene paints no ground of its own, so the app's surface shows behind it.
 type Dyes = { g: string; k0: string; k1: string; k2: string; k3: string }
 type DyeSet = { light: Omit<Dyes, 'g'>; dark: Omit<Dyes, 'g'> }
 const ROOM = { light: { g: '#ebe6dc' } }
@@ -734,6 +750,13 @@ const MOTIFS = {
 
 export type Motif = keyof typeof MOTIFS
 export const MOTIF_NAMES = Object.keys(MOTIFS) as Motif[]
+/**
+ * The lace figures. Lace is see-through (owner, 2026-11-26): its holes are open to the window, and the net between
+ * its threads is a sheer veil of the ground dye, not solid cloth.
+ */
+export const LACE: ReadonlySet<Motif> = new Set(['laceDiamond', 'scallops', 'hemstitch', 'fan', 'bobbinet', 'tulle'])
+/** How much of the ground dye a lace band's net keeps. */
+const SHEER = 0.3
 
 /** A figure woven with each of its cells `s` threads wide and tall. */
 const scaled = (grid: Grid, s: number): Grid =>
@@ -769,7 +792,7 @@ type Band = {
   top: number
   h: number
   stripes: readonly { y: number; h: number; dye: 1 | 2 | 3 }[]
-  figure?: { grid: Grid; y: number; gap: number; shift: number }
+  figure?: { grid: Grid; y: number; gap: number; shift: number; sheer: boolean }
 }
 
 /** The design's bands, as far down as `end`: stripe bands and figure bands taking turns, every size from the seed. */
@@ -800,7 +823,7 @@ function bandsTo(seed: number, end: number): Band[] {
           { y: 0, h: CELL, dye: edge },
           { y: h - CELL, h: CELL, dye: edge },
         ],
-        figure: { grid, y: 2 * CELL, gap, shift: Math.floor(r(2) * (grid.w + gap)) * CELL },
+        figure: { grid, y: 2 * CELL, gap, shift: Math.floor(r(2) * (grid.w + gap)) * CELL, sheer: LACE.has(motifOf(seed, i)) },
       })
       top += h
     }
@@ -809,40 +832,43 @@ function bandsTo(seed: number, end: number): Band[] {
 }
 
 /**
- * A figure's repeat as an Svg pattern: one rect for each run of cells of a dye in a row. A lace hole shows the window's
- * ground, crossed by the one warp end of each cell.
+ * A figure's repeat as an Svg pattern: one rect for each run of cells of a dye in a row. A lace hole is left unpainted,
+ * so the window shows through it, crossed by the one warp end of each cell. A `sheer` figure lies on no cloth: its
+ * bare cells, and the gap between repeats, are a veil of the ground dye.
  */
-function figurePattern(id: string, grid: Grid, gap: number, x: number, y: number): string {
+function figurePattern(id: string, grid: Grid, gap: number, x: number, y: number, sheer: boolean): string {
   let rects = ''
   let warp = ''
+  const veil = `class="k0" fill-opacity="${SHEER}"`
   for (let row = 0; row < grid.h; row++) {
     for (let col = 0; col < grid.w; ) {
       const dye = grid.at(col, row)
       let end = col + 1
       while (end < grid.w && grid.at(end, row) === dye) end++
       const at = `x="${col * CELL}" y="${row * CELL}" width="${(end - col) * CELL}" height="${CELL}"`
-      if (dye === 3) {
-        rects += `<rect class="g" ${at}/>`
-        for (let c = col; c < end; c++) warp += `M${c * CELL + CELL / 2} ${row * CELL}v${CELL}`
-      } else if (dye) rects += `<rect class="k${dye}" ${at}/>`
+      if (dye === 3) for (let c = col; c < end; c++) warp += `M${c * CELL + CELL / 2} ${row * CELL}v${CELL}`
+      else if (dye) rects += `<rect class="k${dye}" ${at}/>`
+      else if (sheer) rects += `<rect ${veil} ${at}/>`
       col = end
     }
   }
+  if (sheer && gap) rects += `<rect ${veil} x="${grid.w * CELL}" width="${gap * CELL}" height="${grid.h * CELL}"/>`
   if (warp) rects += `<path class="w" stroke-width="1.5" d="${warp}"/>`
   const w = (grid.w + gap) * CELL
   return `<pattern id="${id}" x="${n(x)}" y="${n(y)}" width="${w}" height="${grid.h * CELL}" patternUnits="userSpaceOnUse">${rects}</pattern>`
 }
 
 /**
- * One mark of the scene, in paint order, in viewBox units: the window's ground (`g`), the warp hanging below the cloth
- * (`warp`) and the ground fading in over it (`fade`), the cloth's ground (`cloth`), a
+ * One mark of the scene, in paint order, in viewBox units: the warp hanging below the cloth (`warp`) and the stretch
+ * over which it fades out (`fade`), the cloth's ground (`cloth`, one stretch each side of a lace figure), a
  * stripe (`stripe`, with its `dye`), a band's figure (`figure`, with its pattern `def`), the fine weave over the cloth
- * (`grain`), the fell's shadow (`shadow`), and the warp above the cloth fading upward into the window (`rise`).
+ * (`grain`), bare warp parting this turn's loose threads (`apart`), the fell's shadow (`shadow`), and the warp above
+ * the cloth with the stretch over which it fades upward (`rise`). Nothing paints the window's ground.
  */
 export type Mark = {
   y: number
   h: number
-  paint: 'g' | 'warp' | 'fade' | 'cloth' | 'stripe' | 'figure' | 'grain' | 'shadow' | 'rise'
+  paint: 'warp' | 'fade' | 'cloth' | 'stripe' | 'figure' | 'grain' | 'apart' | 'shadow' | 'rise'
   opacity: number
   dye?: 1 | 2 | 3
   /** For `figure`: the id of its pattern, and the pattern itself. */
@@ -851,19 +877,19 @@ export type Mark = {
 }
 
 /** Every mark of the scene for a seed and a cloth: one source for the Svg and for any other drawing of it. */
-export function marksOf(seed: number, w: Woven): Mark[] {
+export function marksOf(seed: number, w: Woven, loose = 0): Mark[] {
   const l = layout(w)
   const top = l.top * VIEW_H
   const fellY = l.fell * VIEW_H
-  const marks: Mark[] = [{ y: 0, h: VIEW_H, paint: 'g', opacity: 1 }]
+  // No ground: where nothing is woven the app's own surface shows, in whatever colors it has.
+  const marks: Mark[] = []
   // The warp hangs from the fell and fades into the window before the foot of it.
   const warpEnd = Math.min(WARP_END, fellY + WARP_RUN)
-  const fadeFrom = Math.min(fellY + 90, warpEnd - 60)
+  const fadeFrom = Math.max(fellY, Math.min(fellY + 90, warpEnd - 60))
   marks.push({ y: fellY, h: warpEnd - fellY, paint: 'warp', opacity: 0.55 })
   marks.push({ y: fadeFrom, h: warpEnd - fadeFrom, paint: 'fade', opacity: 1 })
   // The woven cloth: its ground, then the design's bands as far as the fell, cut where the window's cloth starts.
   if (fellY > top) {
-    marks.push({ y: top, h: fellY - top, paint: 'cloth', opacity: 1 })
     const from = l.offset
     const to = l.offset + (fellY - top)
     const at = (d: number): number => top + d - from
@@ -872,9 +898,23 @@ export function marksOf(seed: number, w: Woven): Mark[] {
       const b = Math.min(y1, to)
       return b > a ? [at(a), b - a] : undefined
     }
+    const bands = bandsTo(seed, to)
+    // The cloth's ground and its fine weave lie everywhere but under a lace figure, which is woven on no cloth.
+    const solid = (paint: 'cloth' | 'grain'): void => {
+      let y = top
+      for (const band of bands) {
+        const f = band.figure
+        const c = f?.sheer ? clip(band.top + f.y, band.top + f.y + f.grid.h * CELL) : undefined
+        if (!c) continue
+        if (c[0] > y) marks.push({ y, h: c[0] - y, paint, opacity: 1 })
+        y = c[0] + c[1]
+      }
+      if (fellY > y) marks.push({ y, h: fellY - y, paint, opacity: 1 })
+    }
+    solid('cloth')
     // A band's marks go top to bottom, the figure between the stripes above and below it, so a new thread only ever adds
     // marks after the ones already woven.
-    bandsTo(seed, to).forEach((band, i) => {
+    bands.forEach((band, i) => {
       const f = band.figure
       const stripes = (above: boolean): void => {
         for (const s of band.stripes) {
@@ -888,22 +928,28 @@ export function marksOf(seed: number, w: Woven): Mark[] {
         const y0 = band.top + f.y
         const c = clip(y0, y0 + f.grid.h * CELL)
         const pattern = `f-${i}`
-        if (c) marks.push({ y: c[0], h: c[1], paint: 'figure', opacity: 1, pattern, def: figurePattern(pattern, f.grid, f.gap, -f.shift, at(y0)) })
+        if (c) marks.push({ y: c[0], h: c[1], paint: 'figure', opacity: 1, pattern, def: figurePattern(pattern, f.grid, f.gap, -f.shift, at(y0), f.sheer) })
         stripes(false)
       }
     })
-    marks.push({ y: top, h: fellY - top, paint: 'grain', opacity: 1 })
+    solid('grain')
+    // This turn's last `loose` threads are not beaten in yet: bare warp parts each from the next.
+    if (loose > 0) marks.push({ y: fellY - loose * PITCH, h: loose * PITCH, paint: 'apart', opacity: 1 })
     // The fell's edge casts a soft shadow on the warp, so the cloth ends as cloth, not as a cut.
     marks.push({ y: fellY, h: 6, paint: 'shadow', opacity: 0.7 })
   }
-  // Above the cloth the warp runs up and fades into the window, as it does below: no beam, no wood.
-  marks.push({ y: top - WARP_UP, h: WARP_UP, paint: 'warp', opacity: 0.55 })
-  marks.push({ y: top - WARP_UP, h: WARP_UP, paint: 'rise', opacity: 1 })
+  // Above the cloth the warp runs up and fades into the window just as it does below: no beam, no wood.
+  const warpStart = Math.max(VIEW_H - WARP_END, top - WARP_RUN)
+  const fadeTo = Math.min(top, Math.max(top - 90, warpStart + 60))
+  marks.push({ y: warpStart, h: top - warpStart, paint: 'warp', opacity: 0.55 })
+  marks.push({ y: warpStart, h: fadeTo - warpStart, paint: 'rise', opacity: 1 })
   return marks
 }
 
-const css = (d: Dyes): string =>
-  `.g{fill:${d.g}}.w{stroke:${d.k0}}.f0{stop-color:${d.g};stop-opacity:0}.f1{stop-color:${d.g}}` +
+// The bare warp is spun in the cloth's mid shade (`k3`): in its ground dye it all but matched the window behind it
+// (owner's screenshot, 2026-11-26).
+const css = (d: Omit<Dyes, 'g'>): string =>
+  `.w{stroke:${d.k3}}.s0{stop-color:${d.k3};stop-opacity:0}.s1{stop-color:${d.k3}}` +
   `.k0{fill:${d.k0}}.k1{fill:${d.k1}}.k2{fill:${d.k2}}.k3{fill:${d.k3}}`
 
 const n = (v: number): string => (Math.round(v * 10) / 10).toString()
@@ -934,25 +980,34 @@ const GRAIN = {
 }
 
 /** The whole scene as Svg markup, under 131,072 characters at its largest. */
-export function clothSvg(seed: number, w: Woven, title: string): string {
-  const marks = marksOf(seed, w)
+export function clothSvg(seed: number, w: Woven, title: string, loose = 0): string {
+  const marks = marksOf(seed, w, loose)
   const dyes = dyesOf(seed)
   const box = (m: Mark): string => `y="${n(m.y)}" width="${VIEW_W}" height="${n(m.h)}"`
-  const parts = marks.map(m => {
+  const fade = marks.find(m => m.paint === 'fade')!
+  const rise = marks.find(m => m.paint === 'rise')!
+  const apart = marks.find(m => m.paint === 'apart')
+  const isWoven = (m: Mark): boolean => m.paint === 'cloth' || m.paint === 'stripe' || m.paint === 'figure' || m.paint === 'grain'
+  // The warp fades out by its own stroke, never under a cover in the ground's color: the scene has no ground.
+  const ramp = (id: string, from: number, to: number, stops: readonly [number, 0 | 1][]): string =>
+    `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="${n(from)}" x2="0" y2="${n(to)}">` +
+    stops.map(([at, on]) => `<stop offset="${n2(at)}" class="s${on}"${on ? ' stop-opacity="0.8"' : ''}/>`).join('') +
+    `</linearGradient>`
+  let ramps = ramp('w-up', rise.y, rise.y + rise.h, [[0, 0], [1, 1]])
+  const draw = (m: Mark): string => {
     const op = m.opacity < 1 ? ` opacity="${n2(m.opacity)}"` : ''
     switch (m.paint) {
-      case 'g':
-        return `<rect class="g" width="${VIEW_W}" height="${VIEW_H}"/>`
       case 'warp': {
         // One warp end every `WARP_PITCH` units, in the cloth's own ground dye.
         let d = ''
         for (let x = WARP_PITCH / 2; x < VIEW_W; x += WARP_PITCH) d += `M${x} ${n(m.y)}v${n(m.h)}`
-        return `<path class="w" stroke-width="1.5" d="${d}"${op}/>`
+        const isUp = m.y === rise.y
+        if (!isUp) ramps += ramp('w-down', m.y, m.y + m.h, [[0, 1], [(fade.y - m.y) / m.h, 1], [1, 0]])
+        return `<path fill="none" stroke="url(#${isUp ? 'w-up' : 'w-down'})" stroke-width="1.5" d="${d}"/>`
       }
       case 'fade':
-        return `<rect fill="url(#f-ade)" ${box(m)}/>`
       case 'rise':
-        return `<rect fill="url(#r-ise)" ${box(m)}/>`
+        return ''
       case 'cloth':
         return `<rect class="k0" ${box(m)}/>`
       case 'stripe':
@@ -961,10 +1016,23 @@ export function clothSvg(seed: number, w: Woven, title: string): string {
         return `<rect fill="url(#${m.pattern})" ${box(m)}/>`
       case 'grain':
         return `<rect fill="url(#g-rain)" ${box(m)}/>`
+      case 'apart':
+        // Across the top third of each loose thread's row the cloth is cut away (`m-ask`), and bare warp crosses it.
+        return `<rect fill="url(#a-warp)" ${box(m)}/>`
       case 'shadow':
         return `<rect fill="url(#d-rop)" ${box(m)}${op}/>`
     }
-  })
+  }
+  const woven = marks.filter(isWoven).map(draw).join('')
+  const first = marks.findIndex(isWoven)
+  const parts = marks.map((m, i) => (isWoven(m) ? (i === first ? (apart ? `<g mask="url(#m-ask)">${woven}</g>` : woven) : '') : draw(m)))
+  const parted = apart
+    ? `<pattern id="a-part" y="${n(apart.y)}" width="${WARP_PITCH}" height="${PITCH}" patternUnits="userSpaceOnUse"><rect width="${WARP_PITCH}" height="${PITCH / 3}"/></pattern>` +
+      `<pattern id="a-warp" y="${n(apart.y)}" width="${WARP_PITCH}" height="${PITCH}" patternUnits="userSpaceOnUse">` +
+      `<path class="w" stroke-width="1.5" opacity="0.8" d="M${WARP_PITCH / 2} 0v${PITCH / 3}"/></pattern>` +
+      `<mask id="m-ask" maskUnits="userSpaceOnUse" x="0" y="0" width="${VIEW_W}" height="${VIEW_H}">` +
+      `<rect fill="#fff" width="${VIEW_W}" height="${VIEW_H}"/><rect fill="url(#a-part)" ${box(apart)}/></mask>`
+    : ''
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${VIEW_W} ${VIEW_H}" preserveAspectRatio="none" width="${VIEW_W}" height="${VIEW_H}">` +
     `<title>${title}</title>` +
@@ -972,8 +1040,8 @@ export function clothSvg(seed: number, w: Woven, title: string): string {
     `<defs>` +
     marks.map(m => m.def ?? '').join('') +
     GRAIN[styleOf(seed).weave] +
-    `<linearGradient id="r-ise" x1="0" y1="1" x2="0" y2="0"><stop offset="0" class="f0"/><stop offset="1" class="f1"/></linearGradient>` +
-    `<linearGradient id="f-ade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="f0"/><stop offset="1" class="f1"/></linearGradient>` +
+    ramps +
+    parted +
     `<linearGradient id="d-rop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0.22"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>` +
     `</defs>` +
     parts.join('') +

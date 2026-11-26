@@ -1,8 +1,8 @@
 # Loom
 
-A backstrap loom behind the conversation in the Claude desktop app. The cloth hangs just under the title bar with no wood: its warp runs out above and below it, fading into the window. A turn's loose threads lie just under the cloth. Each tool call Claude makes weaves one more thread.
+A backstrap loom behind the conversation in the Claude desktop app. The cloth hangs centred in the window with no wood, and grows up and down alike: its warp runs out above and below it, fading into the window. A turn's loose threads lie just under the cloth. Each tool call Claude makes weaves one more thread.
 
-The cloth frames the conversation: it is woven in two widths, one each side of the chat column, each ending in a selvage, and between them only the warp runs, so no figure lies behind the words. The frame follows the message box as the window or the sidebar changes. Where the motion does not play (Reduce Motion, `/loom motion off`, a weak GPU) the cloth shows whole.
+The cloth frames the conversation: it is woven in two widths, one each side of the chat column, each ending in a selvage. Behind the column the cloth runs on, faint under the conversation's glass. The frame follows the message box as the window or the sidebar changes. Until the app says where the message box is, as in a new conversation before its first message, the cloth shows whole behind the conversation's glass. It also shows whole where the motion does not play (Reduce Motion, `/loom motion off`, a weak GPU).
 
 The app wears the cloth too: its sidebar, panels and text take grays tinted with the cloth's ground, and its accent and code colors take the cloth's brightest dye. Danger, success and warning keep the app's own colors. A dye set the app would refuse keeps the app's own colors.
 
@@ -11,13 +11,13 @@ Every session gets its own cloth, fixed by the session's seed before a thread is
 - A set of natural dyes: indigo with gold, oat linen with madder and walnut, natural cotton with indigo, cochineal red with black, jade with marigold, black wool with magenta and turquoise, marigold with purple, or undyed grey wool with rust; or one of 77 more, each a ground and a figure dye from a dyer's shelf of 14 grounds and 18 dyes that stand well apart and whose hues go together, close or opposite. Every dye set keeps its ground calm and lets the figures carry the color; where a ground would clash with its figures it turns nearly neutral. In dark mode the ground is a deep, low tone and the figures stay lit.
 - Or, in about half of all cloths, a theme: a dye set with figures of its own, each a nod to a kind of game world. There are 17: forest hero, ash and ember, block meadow, drowned deco city, beehive, mushroom kingdom, speed, tiki island, armor and visor, bounty suit, pink puff, falling blocks, moth knight, twin portals, night castle, arcade night and bridal lace. A themed cloth opens with its signature figure, weaves mostly its own figures after it, and now and then one from the whole set.
 - A weave, plain, twill or basket, and figures woven fine or bold.
-- A run of bands: thin stripes, and figures such as ducks, diamonds, stars, step frets, flowers, birds in flight, crosses, hourglasses, chevrons, serpents, mountain landscapes, triangles, swords, puzzle pieces, toadstools, feathers, clouds, spotted eggs, hearts, flames, falling blocks, earth blocks, sunbursts, honeycomb, hexagon shields, bricks, rings, checks and crates, and openwork lace: eyelet lozenges, scallops, hemstitch, lace fans, tulle with darned dots and hexagonal bobbinet, where the window shows through between the warp ends.
+- A run of bands: thin stripes, and figures such as ducks, diamonds, stars, step frets, flowers, birds in flight, crosses, hourglasses, chevrons, serpents, mountain landscapes, triangles, swords, puzzle pieces, toadstools, feathers, clouds, spotted eggs, hearts, flames, falling blocks, earth blocks, sunbursts, honeycomb, hexagon shields, bricks, rings, checks and crates, and openwork lace: eyelet lozenges, scallops, hemstitch, lace fans, tulle with darned dots and hexagonal bobbinet. Lace is see-through: the window shows through its holes between the warp ends, and the net around them is a sheer veil.
 
 As the session works, the design comes into view row by row:
 
-- While a turn runs, its threads lie loose under the woven edge, one more for each tool call.
-- When the turn ends, the reed beats them in and they join the cloth.
-- In a long session, or after a compaction, the oldest cloth runs up out of sight.
+- While a turn runs, its threads lie loose under the woven edge, one more for each tool call. They wear the dyes of the cloth just above them.
+- When the turn ends, the reed beats them in and they join the cloth, in the design's own figures.
+- The cloth grows from the middle until it fills the middle 80% of the window, leaving a tenth above and below. Past that, or after a compaction, the oldest cloth runs up out of sight.
 - Press the cloth on the bare backdrop to see the turn there: how many threads it has and what most of them are (reads, edits, commands, agents, external tools or other tools). The line shows for eight seconds under the prompt.
 
 The cloth stops above the message box, which keeps bare warp.
@@ -47,16 +47,17 @@ All of it comes from one five-note scale. If your app does not play theme sound,
 
 ## Motion and comfort
 
-The loom moves gently all the time. The warp sways above and below the cloth, the loose threads flutter, and a soft light crosses the cloth every few seconds. A lit shuttle runs at the head of each new thread.
+The loom moves gently while a turn runs. The warp sways above and below the cloth, the loose threads flutter, and a soft light crosses the cloth every few seconds. A lit shuttle runs at the head of each new thread. Once the turn is over the loom rests, so an idle window asks next to nothing of your graphics card.
 
 It answers your pointer on the bare backdrop at once:
 
-- On the cloth, a press pulls the rows under it like guitar strings, and letting go plucks them: they ring and die away in about two seconds. Hold the button and drag up or down to pluck each row you cross.
-- Over the bare warp, the threads are strings. Sweep across them and they follow, then swing back. Letting go of a press plucks them; hold the button and drag sideways to pluck each one you cross.
+- The threads move like cloth. Each one bends where you touch it and pulls its neighbours along, so a touch ripples out across the loom.
+- On the cloth, a press grabs it and pulls it a little, and letting go lets it ring: the ripple runs out to the rows around it and dies away in about two seconds. Hold the button and drag up or down to carry the cloth along and pluck each stretch you leave.
+- Over the bare warp, sweep across the threads and they follow, then swing back. Letting go of a press plucks them; hold the button and drag sideways to pluck each one you cross.
 
 All of it runs on the graphics card, with no timers in the mod.
 
-When your system asks for reduced motion, nothing waves or ripples, and the cloth rests as a finished picture. `/loom motion off` does the same for you alone. In the still picture a turn's threads appear when the turn ends.
+When your system asks for reduced motion, nothing waves or ripples, and the cloth rests as a finished picture. `/loom motion off` does the same for you alone, and there a turn's threads lie apart, parted by bare warp, until the turn ends.
 
 ## What it stores
 
@@ -65,11 +66,22 @@ When your system asks for reduced motion, nothing waves or ripples, and the clot
 
 To pick the language of its few words, it reads the `locale` of the desktop app's own settings file, or the `language` setting of Claude Code. It sends nothing anywhere.
 
+## Add a language
+
+The loom speaks English or Spanish; any other language gets English. All of its words are in `hooks/register.tsx`. `EN` holds the English table and `ES` the Spanish one.
+
+1. Copy `ES`, name it after the language, such as `PT`, and type it `typeof EN`. Then the type check names any key you missed.
+2. Translate every value.
+3. Add it to `STRINGS` under its ISO 639-1 code: `{ en: EN, es: ES, pt: PT }`.
+
+Nothing else changes. The loom then picks the language from a tag such as `pt-BR` or a name such as `Português` or `Portuguese`.
+
 ## Known limits
 
 - Made for Claude Code 2.1.330 in Claude Desktop 6.28899.
 - A session has one theme. Another theme mod that sets its own replaces the loom, and the loom's `/loom on` replaces it. `/loom off` clears whatever theme stands. When the sound grows, at the third and the eighth turn, the loom sets its theme again and replaces any theme set since.
 - After a compaction the turns before it are counted in the fold, not kept as threads.
+- The conversation sits on a thick glass over the cloth, which shows through only faintly. Under that glass the app draws links in a reply in the text's color, not the accent.
 - A press lands in steps of 1/64 of the window's height, about three threads tall, so a turn of fewer threads may not be pressable.
 - Threads laid by subagents are not woven; the agent's own call is.
 - The cloth was looked at as a picture on its own. How it reads under the app's frosted panels, and how the motion and the sound come across in the app, is not yet checked.

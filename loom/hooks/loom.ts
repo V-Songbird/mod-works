@@ -1,71 +1,99 @@
 // The loom in motion, over the still cloth. Everything here answers in the same frame, on the GPU:
-// - A press on the woven cloth pulls the rows under it like guitar strings, and letting go plucks them; a held press
-//   dragged up or down plucks each row it crosses. They ring in a standing wave pinned at both ends of their width,
-//   and die away in about two seconds. A press makes no sound: the app's click cue would sound anywhere.
+// - The threads are cloth, solved as artifex solves one (see `weave` and `strings`): each bends where it is touched
+//   and pulls its neighbours with it, so a touch ripples out instead of a thread moving as one rigid piece.
+// - A press on the woven cloth grabs it and pulls it a few points, and letting go lets it ring; a held press dragged
+//   up or down carries the cloth with it and plucks each stretch it leaves. The ripple dies away in about two seconds,
+//   pinned at the cloth's edges and at the frame. A press makes no sound: the app's click cue would sound anywhere.
 // - The woven cloth has fibre: short, uneven slubs along each thread.
-// - Over the hanging warp the threads are strings: the pointer drags them as it crosses, letting go of a press plucks
-//   them, a held press dragged sideways plucks each one it crosses, and they swing back on a damped spring, under three
-//   swings a second.
+// - Over the hanging warp the pointer drags the threads as it crosses, letting go of a press plucks them, and a held
+//   press dragged sideways plucks each one it crosses, each at the height the pointer touches; they swing back under
+//   three swings a second.
 // - This turn's loose weft runs in below the fell, one thread per tool call, with a lit shuttle at the head of the
-//   thread still running; the beat packs them in when the turn ends. Each loose thread already wears the dyes and the
-//   figure of the row it will become: the Svg draws this turn's rows woven, down to `end`, and the picture hides them
-//   under bare warp and reads each loose thread's colors from its own row there.
-// - All the time, the warp sways, the loose threads flutter and a slow sheen crosses the cloth.
-// Where the app plays no shader (Reduce Motion, a weak GPU, `/loom motion off`) the Svg shows alone, so a turn's
-// threads show already woven. Under Reduce Motion (`still`) nothing here moves on its own.
+//   thread still running; the beat packs them in when the turn ends. A loose thread wears the dyes of the cloth just
+//   above the fell, mirrored, until the turn's rows are woven into the picture.
+// - While a turn runs, the warp sways, the loose threads flutter and a slow sheen crosses the cloth.
 //
-// The mod sends state, never a stream: `top` and `fell` place the woven cloth (fractions of the window's height, from
-// the top), `end` where the Svg's cloth ends with this turn's rows, and `row` one thread; `loose` counts this turn's
-// threads, and `beat` goes to 1 when the turn ends and back to 0 when the next one lays its first thread. The app eases
-// each change (Desktop 6.28899's shader worker moves a value toward its goal by 1 - e^(-dt/0.3) a frame), so a new
-// thread runs across as the count climbs.
-import { abs, buffer, clamp, composer, cos, dt, exp, floor, fract, length, max, min, mix, mod, picture, PI, pointers, scene, shader, sign, sin, size, smoothstep, step, still, time, values, vec2, vec3, vec4 } from 'claude-code/shader'
+// What Desktop 6.28899's player does decides the rest (read in its backdrop host and shader worker, 2026-11-26):
+// - A new Svg source stops this shader and starts another, after a second or more of the Svg alone. So the Svg changes
+//   only when a turn's rows are woven in, and everything a turn does while it runs comes as `values`.
+// - After 90 frames in which nothing on screen changed and no pointer is in the window, the player draws four frames
+//   a second instead of sixty. So nothing here moves on its own once a turn is over: an idle loom costs next to nothing.
+// - The player never sets `still`: under Reduce Motion the app plays no shader at all, and the Svg shows alone.
+// - `composer` keeps the last box the app reported and is all zeros before the first. The app reports none while a
+//   dialog, a menu or a question is open, nor in a new conversation's first moments, and the column is not centred
+//   when the sidebar is open. So the frame is drawn only around a box that was reported, never around a guess.
+//
+// The mod sends state, never a stream: `fell` is the woven edge as shown (a fraction of the window's height, from the
+// top), `lift` how far the cloth has run up out of sight to make room for this turn's threads, `loose` counts those
+// threads, and `beat` goes to 1 when the turn ends and back to 0 when the next one lays its first thread. The app
+// eases each change (a value moves toward its goal by 1 - e^(-dt/0.3) a frame), so a new thread runs across as the
+// count climbs, and the cloth rolls up smoothly.
+import { abs, buffer, clamp, composer, dt, exp, first, floor, fract, length, max, min, mix, picture, pointers, scene, shader, sign, sin, size, step, time, values, vec2, vec3, vec4 } from 'claude-code/shader'
 import type { Buffer } from 'claude-code/shader'
 
-const v = values({ top: [0, 0.2], fell: [0, 1], end: [0, 1], row: [0.002, 0.05], loose: [0, 48], beat: [0, 1] })
-/** Where the bare warp has faded out at the latest, as `cloth.ts` draws it. */
-const WARP_END = 0.7
-/** How far the warp runs up above the cloth before it has faded, as `cloth.ts` draws it (`WARP_UP`). */
-const WARP_UP = 0.04
-/** A plucked row: its swing in points, its two partials' rates (radians a second, under three swings a second) and how
- * fast it dies away (it is mostly still after three seconds). */
-const PLUCK = 4.5
-const NOTE = 2 * PI * 2.2
-const DECAY = 1.8
+// `intro` is 1 from a session's start until its first turn is woven in: only then does the frame open slowly. A
+// shader started later, as each woven turn starts one, opens its frame at once, so the frame does not open again at
+// every turn's end.
+// The cloth hangs centred in the window, growing up and down alike (owner, 2026-11-26). The Svg centres the woven cloth;
+// `shift` is how much higher it is shown, so the woven cloth and this turn's loose threads together stay centred.
+const v = values({ fell: [0, 1], lift: [0, 0.5], shift: [0, 0.2], loose: [0, 48], beat: [0, 1], intro: [0, 1] })
+/**
+ * The cloth's upper edge as shown. The Svg centres the woven cloth, so its top and its fell add up to the whole height;
+ * the fell is shown `lift + shift` higher, and the top `shift` higher.
+ */
+const topOf = (): number => 1 - v.fell - v.lift - 2 * v.shift
+/** One thread, as `cloth.ts` draws it (`PITCH` of `VIEW_H`). */
+const ROW = 0.006
+/** Where the bare warp has faded out at the latest, above and below: the window's edge, as `cloth.ts` draws it. */
+const WARP_END = 1
+/** How far the warp runs past the cloth, above and below, before it has faded, as `cloth.ts` draws it (`WARP_RUN`). */
+const WARP_RUN = 0.3
+/** One warp end every this many across the window, as `cloth.ts` draws it (`VIEW_W / WARP_PITCH`). */
+const ENDS = 400
+/** The conversation's glass runs about this many points wider than the message box on each side. */
+const MARGIN = 14
 
-// The cloth's rows as guitar strings. A press holds the rows under it pulled (the picture bends them) and letting go
-// plucks them. A held press dragged up or down plucks every row it crosses. Each bin keeps how hard it was plucked (red), when (green) and where along its width (blue), so the note
-// rings on after the pointer has gone; the picture works out the swing from those. A row rings again only once its last
-// pluck is a tenth of a second old, so a held pointer resting on it does not mute it.
-const plucks: Buffer = buffer({ size: [1, 128], float: 32 }, p => {
-  const last = plucks.at(p.cell)
-  const down = 1 - p.uv.y
-  let next = last
-  for (const q of pointers) {
-    const at = 1 - q.where.y
-    const was = 1 - q.where.w
-    const onCloth = step(v.top, at) * step(at, v.fell) * (1 - q.over)
-    const held = q.down * (1 - step(0.0001, q.gone))
-    const letGo = q.down * step(0.0001, q.gone) * step(q.gone, min(dt, 0.05) + 0.001)
-    const release = letGo * max(0, 1 - abs(down - at) / 0.012)
-    const half = 0.5 / 128
-    const crossed = held * step(0.0005, abs(at - was)) * step(min(at, was) - half, down) * step(down, max(at, was) + half)
-    const hit = onCloth * max(release, crossed * 0.8) * step(0.1, time - last.g)
-    next = vec4(mix(next, vec4(hit, time, q.where.x, 1), step(0.01, hit)))
-  }
-  return next
-})
+// The threads are cloth, solved as artifex's `core/sim.js` solves a thread or a sheet: particles linked to their
+// neighbours, pinned where the loom holds them, stepped in substeps, slowed by drag, a held press a held particle that
+// follows the pointer and lets go with the speed it gave. Here every texel is a particle and steps at once, and with
+// swings of a few points a link is a pull toward its neighbours. Each frame runs `SUB` substeps of at most a 360th of
+// a second, so the stiffest link stays stable however slow the frame; a slow frame plays the motion slower instead.
+const SUB = 6
+/** One substep, in seconds. */
+const tick = (): number => min(dt, 1 / 60) * (1 / SUB)
+/** Below this a particle is at rest and set to exactly zero, so an idle loom changes nothing and the player slows. */
+const REST = 0.00002
+/** Particles along each half of the warp, from the cloth's edge (pinned) out to where it fades (free). */
+const SEGS = 16
 
-// The warp as strings: one spring per column, its sideways give in red and its speed in green. It reads itself, so a
-// plucked thread keeps swinging after the pointer has gone. Letting go of a press plucks the threads beside it, and a
-// held press dragged sideways plucks every thread it crosses, in the way it moves.
-const strings: Buffer = buffer({ size: [256, 1], float: 16, filter: 'linear' }, p => {
+// The warp as hanging threads: a particle every sixteenth of its run, linked to the next along its thread and, more
+// loosely, to the threads beside it, so a thread bends where it is touched and the pull runs out along it and across to
+// its neighbours, instead of the whole thread swinging as one rod. Rows 0 to 15 hang below the fell, 16 to 31 run up
+// above the cloth; row 0 of each half is pinned at the cloth. Red holds the sideways give, green its speed. The pointer
+// drags the threads as it crosses, letting go of a press plucks the threads beside it, and a held press dragged sideways
+// plucks every thread it crosses, each at the height along the thread where the pointer is. A thread's main swing is under three a second; its
+// faster bends are small and die with it. The gains keep every gesture a few points short of the clamp.
+// Blue holds how far the frame has opened around the conversation, 0 to 1: it opens over 0.4 s once the app reports a
+// message box, at once on a shader's first frame, and closes the same way if the box goes. During a session's `intro`
+// it starts closed and opens over about a second and a half.
+const strings: Buffer = buffer({ size: [256, 2 * SEGS], float: 16, filter: 'linear', repeat: SUB }, p => {
   const last = strings.at(p.cell)
   const step1 = min(dt, 0.05)
+  const h = tick()
+  const top = topOf()
+  const isAbove = step(SEGS - 0.5, p.cell.y)
+  const seg = p.cell.y - SEGS * isAbove
+  const along = seg * (1 / (SEGS - 1))
+  const isEnd = step(SEGS - 1.5, seg)
   let force = 0
   for (const q of pointers) {
     const at = 1 - q.where.y
-    const onWarp = max(step(v.fell, at) * step(at, WARP_END), step(v.top - WARP_UP, at) * step(at, v.top)) * (1 - q.over)
+    const onBelow = step(v.fell, at) * step(at, min(WARP_END, v.fell + WARP_RUN))
+    const onAbove = step(max(1 - WARP_END, top - WARP_RUN), at) * step(at, top)
+    const onWarp = mix(onBelow, onAbove, isAbove) * (1 - q.over)
+    // The pointer touches the particles near its own height along the thread.
+    const reach = clamp(max(at - v.fell, top - at) * (1 / WARP_RUN), 0, 1)
+    const touch = max(0, 1 - abs(along - reach) * 3)
     const dx = p.uv.x - q.where.x
     const near = max(0, 1 - abs(dx) / 0.03)
     const move = q.where.x - q.where.z
@@ -75,155 +103,177 @@ const strings: Buffer = buffer({ size: [256, 1], float: 16, filter: 'linear' }, 
     const pluck = letGo * max(0, 1 - abs(dx) / 0.06) * sign(dx)
     const half = 0.5 / 256
     const crossed = held * step(min(q.where.x, q.where.z) - half, p.uv.x) * step(p.uv.x, max(q.where.x, q.where.z) + half) * sign(move)
-    force = force + onWarp * (near * near * clamp(drag, -3, 3) * 2.5 + pluck * 40 + crossed * 60)
+    force = force + onWarp * touch * (near * near * clamp(drag, -3, 3) * 6 + pluck * 15 + crossed * 8)
   }
-  // About 2.3 swings a second, under three, losing most of its swing in a second and a half.
-  const speed = last.g + (force - 210 * last.r - 3.2 * last.g) * step1
-  return vec4(clamp(last.r + speed * step1, -0.012, 0.012), clamp(speed, -3, 3), 0, 1)
+  const inward = strings.at(p.cell - vec2(0, 1))
+  const outward = mix(strings.at(p.cell + vec2(0, 1)), last, isEnd)
+  const left = strings.at(p.cell - vec2(1, 0))
+  const right = strings.at(p.cell + vec2(1, 0))
+  const link = 23000 * (inward.r + outward.r - 2 * last.r) + 4000 * (left.r + right.r - 2 * last.r)
+  const ripple = 8 * (inward.g + outward.g + left.g + right.g - 4 * last.g)
+  const free = step(0.5, seg)
+  const speed = clamp((last.g + (link + ripple - 30 * last.r + force) * h) * exp(-3.2 * h), -3, 3) * free
+  const give = clamp(last.r + speed * h, -0.012, 0.012) * free
+  const moving = step(REST, abs(give) + 0.02 * abs(speed))
+  const wide = composer.z - composer.x
+  const seen = step(0.1, wide) * step(wide, 0.8)
+  const open = first ? seen * (1 - v.intro) : clamp(last.b + (seen * 2 - 1) * step1 * (1 / SUB) * mix(2.5, 0.7, v.intro), 0, 1)
+  return vec4(give * moving, speed * moving, open, 1)
 })
 
-// The message box as last seen: its left edge in red and its right in green. Desktop 6.28899 reports the box only once
-// it finds it styled as filled (the backdrop host's `[data-code-composer-column] .bg-surface-3`), which after a restart
-// waits for the first message sent, and until then `composer` is all zeros. The box seen last holds meanwhile.
-const box: Buffer = buffer({ size: [1, 1], float: 32 }, p => {
-  const last = box.at(p.cell)
-  const seen = step(0.01, composer.z - composer.x)
-  return vec4(mix(last.r, composer.x, seen), mix(last.g, composer.z, seen), 0, 1)
+// The woven cloth as a sheet: a particle every 128th of the window each way, linked to its four neighbours, firmly
+// along the rows and more loosely from row to row, pinned where the cloth is held: its top and its fell, the window's
+// edge and the frame around the conversation. Red holds how far it has been pulled up or down, green its speed. A press
+// grabs the cloth under it, a held particle that pulls it 5 points and follows the pointer; letting go releases it
+// with the speed it had, so the cloth rings and the ripple runs out to the rows around it. A held press dragged up or
+// down carries the cloth with it and lets each stretch go as it passes, plucking it.
+const weave: Buffer = buffer({ size: [128, 128], float: 16, filter: 'linear', repeat: SUB }, p => {
+  const last = weave.at(p.cell)
+  const h = tick()
+  const down = 1 - p.uv.y
+  const top = topOf()
+  const wide = composer.z - composer.x
+  const seen = step(0.1, wide) * step(wide, 0.8)
+  const cl = composer.x - MARGIN / size.x
+  const cr = composer.z + MARGIN / size.x
+  const framed = seen * step(0.5, strings.at(vec2(0, 0)).b) * step(cl, p.uv.x) * step(p.uv.x, cr)
+  const edge = step(p.uv.x, 1 / 128) + step(1 - 1 / 128, p.uv.x)
+  const free = step(top, down) * step(down, v.fell) * (1 - framed) * (1 - min(edge, 1))
+  const left = weave.at(p.cell - vec2(1, 0))
+  const right = weave.at(p.cell + vec2(1, 0))
+  const above = weave.at(p.cell + vec2(0, 1))
+  const below = weave.at(p.cell - vec2(0, 1))
+  const link = 19600 * (left.r + right.r - 2 * last.r) + 4900 * (above.r + below.r - 2 * last.r)
+  const ripple = 8 * (left.g + right.g + above.g + below.g - 4 * last.g)
+  const speed = (last.g + (link + ripple) * h) * exp(-3.6 * h)
+  let pulled = last.r + speed * h
+  // The strongest press on this particle holds it and moves it with the pointer. For its first quarter second it also
+  // eases toward a pull of 5 points, so a click alone rings; after that it only follows, or a slow drag up would
+  // still leave the cloth pulled down, and a stop would creep back to the pull.
+  let grip = 0
+  for (const q of pointers) {
+    const at = 1 - q.where.y
+    const onCloth = step(top, at) * step(at, v.fell) * (1 - q.over)
+    const held = q.down * (1 - step(0.0001, q.gone))
+    const gap = length(vec2((p.uv.x - q.where.x) * size.x, (down - at) * size.y))
+    // A firm grip 16 points across, softening to nothing at 24: a soft grip all through let a long press seep away.
+    const hold = onCloth * held * min(1, max(0, 1 - gap * (1 / 24)) * 3)
+    const carried = last.r - (q.where.y - q.where.w) * (1 / SUB)
+    const goal = carried + (5 / size.y - carried) * min(1, h * 8) * step(q.age, 0.25)
+    const isStronger = step(grip + 0.0001, hold)
+    pulled = mix(pulled, mix(pulled, goal, hold), isStronger)
+    grip = max(grip, hold)
+  }
+  const give = clamp(pulled, -0.008, 0.008) * free
+  const moved = clamp((give - last.r) / h, -3, 3) * free
+  const moving = step(REST, abs(give) + 0.02 * abs(moved))
+  return vec4(give * moving, moved * moving, 0, 1)
 })
 
 const view = picture(p => {
   // The cloth is measured from the top; the shader's y points up.
+  const x = p.uv.x
   const down = 1 - p.uv.y
-  const moving = 1 - still
-  const inCloth = step(v.top, down) * step(down, v.fell)
+  const top = topOf()
+  const inCloth = step(top, down) * step(down, v.fell)
+  // A turn is running: only then does anything move on its own.
+  const busy = clamp(v.loose, 0, 1) * (1 - v.beat)
 
-  // The hanging warp: pinned at the fell, free at its foot; it sways, and swings as its strings were pulled. Above the
-  // cloth it runs up from the cloth's edge, pinned there and freer toward where it fades.
-  const hang = max(clamp((down - v.fell) / 0.3, 0, 1), clamp((v.top - down) / WARP_UP, 0, 1) * 0.5)
-  const give = strings.sample(vec2(p.uv.x, 0.5)).r
-  const sway = hang * (0.0022 * sin(time * 0.6 - down * 5) + give)
-  const stir = inCloth * 0.0006 * sin(time * 0.9 + p.uv.x * 5)
+  // The hanging warp: pinned at the fell, free at its foot; each point of a thread is where its particles have it, and
+  // it sways while a turn runs. Above the cloth it runs up from the cloth's edge the same way, pinned there and free
+  // where it fades. A multiplication costs a quarter of a division in the player's count, so constants divide ahead of
+  // time.
+  const hang = clamp(max(down - v.fell, top - down) * 3.3333, 0, 1)
+  const string = strings.sample(vec2(x, (step(down, top) * SEGS + hang * (SEGS - 1) + 0.5) * (1 / (2 * SEGS))))
+  const sway = hang * busy * 0.0022 * sin(time * 0.6 - down * 5) + string.r
+  const stir = inCloth * busy * 0.0006 * sin(time * 0.9 + x * 5)
 
   // The cloth frames the conversation: it is woven in two widths, one each side of the column the message box shows,
-  // each in its own even color right to its edge, so no figure lies behind the words. A message box wider than most of
-  // the window (a phone) or missing leaves the cloth whole. The conversation's glass runs about 15 points wider than
-  // the message box on each side (read off Desktop screenshots), and each width of cloth runs right up to it, so the
-  // frame looks woven into the loom; ending it sooner left bare warp, like a frayed edge. The message box follows the
-  // conversation's width setting and the sidebar, and the frame follows it. Every part of the loom knows the frame:
-  // the rows ring between the window's edge and the frame, the warp stops at it, and the weft and shuttle skip the
-  // column, as on two looms side by side.
-  // With no box seen yet the frame takes the usual column, 512 points wide and centred (read off a Desktop screenshot:
-  // 767 pixels at a scale of 1.5), which a narrow window still leaves whole.
-  const margin = 14 / size.x
-  const kept = box.sample(vec2(0.5, 0.5))
-  const hasBox = step(0.01, kept.g - kept.r)
-  const half = 256 / size.x
-  const boxL = mix(0.5 - half, kept.r, hasBox)
-  const boxR = mix(0.5 + half, kept.g, hasBox)
-  const cl = boxL - margin
-  const cr = boxR + margin
-  const framed = step(0.1, boxR - boxL) * step(boxR - boxL, 0.8)
-  const inside = framed * step(cl, p.uv.x) * step(p.uv.x, cr)
+  // each in its own even color right to its edge, so no figure lies behind the words. Each width runs right up to the
+  // conversation's glass, so the frame looks woven into the loom; ending it sooner left bare warp, like a frayed edge.
+  // Every part of the loom knows the frame: the rows ring between the window's edge and the frame, the warp stops at
+  // it, and the weft and shuttle skip the column, as on two looms side by side. With no box reported, or one wider
+  // than most of the window (a phone), the cloth is whole and the glass alone covers it.
+  const wide = composer.z - composer.x
+  const seen = step(0.1, wide) * step(wide, 0.8)
+  const margin = MARGIN / size.x
+  const cl = composer.x - margin
+  const cr = composer.z + margin
+  const isRight = step(0.5 * (cl + cr), x)
+  const inside = seen * step(cl, x) * step(x, cr) * string.b
   const onCloth = inCloth * (1 - inside)
-  const isRight = step(0.5 * (cl + cr), p.uv.x)
   // How far this pixel lies out from the frame's edge, in points; negative inside the column.
-  const into = mix(cl - p.uv.x, p.uv.x - cr, isRight) * size.x
-  // Where along its own width a point lies, 0 at the window's edge or the frame and 1 at the other: a row is pinned at
-  // both ends of its width, never across the column.
+  const into = mix(cl - x, x - cr, isRight) * size.x
+  // The widths of cloth each side of the column.
   const leftW = max(cl, 0.01)
   const rightW = max(1 - cr, 0.01)
-  const acrossOf = (x: number): number => mix(x, mix(x / leftW, (x - cr) / rightW, step(0.5 * (cl + cr), x)), framed)
 
-  // A plucked row rings like a string pinned at both ends of its width: the fundamental and its octave, each shaped
-  // by where it was plucked, dying away.
-  const pl = plucks.sample(vec2(0.5, p.uv.y))
-  const since = max(0, time - pl.g)
-  const ring = pl.r * exp(-since * DECAY) * inCloth * moving
-  const x0 = clamp(acrossOf(pl.b), 0, 1)
-  const ux = clamp(acrossOf(p.uv.x), 0, 1)
-  const shape = sin(PI * x0) * sin(PI * ux) * cos(NOTE * since) + 0.3 * sin(2 * PI * x0) * sin(2 * PI * ux) * cos(2 * NOTE * since)
-  // Held to a few points, so the picture's read stays near its pixel.
-  const swing = clamp((clamp(ring, 0, 1) * PLUCK * shape) / size.y, -0.008, 0.008)
+  // The woven cloth is where its sheet's particles have it: pulled, ringing, or still. Held to a few points, so the
+  // picture's read stays near its pixel.
+  const swing = weave.sample(p.uv).r * inCloth
 
-  // A held press pulls the rows under it into a bend, pinned at both ends of its width, ready to ring when it lets go.
-  let bend = 0
-  for (const q of pointers) {
-    const held = q.down * (1 - step(0.0001, q.gone)) * (1 - q.over)
-    const pressAt = 1 - q.where.y
-    const px = clamp(acrossOf(q.where.x), 0.01, 0.99)
-    const sameWidth = 1 - framed * abs(step(0.5 * (cl + cr), q.where.x) - isRight)
-    const tent = min(ux / px, (1 - ux) / (1 - px)) * sameWidth
-    bend = bend + held * step(v.top, pressAt) * step(pressAt, v.fell) * max(0, 1 - abs(down - pressAt) / 0.012) * tent
-  }
-  const pull = (clamp(bend, 0, 1) * 3 * inCloth) / size.y
-
-  const at = vec2(p.uv.x - sway, p.uv.y + stir + swing + pull)
-  const sampled = scene.sample(clamp(mix(p.uv, at, moving), vec2(0), vec2(1)))
-  // This turn's rows, which the Svg draws already woven between the fell and `end`, are not woven yet: hide them under
-  // the bare warp just past them, so they show only as the loose threads below.
-  const spun = step(v.fell, down) * step(down, v.end) * step(0.0005, v.end - v.fell)
-  const bareWarp = scene.sample(vec2(clamp(mix(p.uv.x, at.x, moving), 0, 1), clamp(1 - (v.end + 0.012), 0, 1)))
-  const drawn = vec4(mix(sampled.rgb, bareWarp.rgb, spun), 1)
-  // Inside the column, top to foot: the window's plain ground, read above where the upper warp fades, so no warp shows
-  // through the light glass behind the words.
-  const plainGround = scene.sample(vec2(p.uv.x, 0.985))
+  // The picture is read `shift` lower everywhere, as the cloth is shown higher; and from the cloth's top down, `lift`
+  // lower again: the oldest rows have run up out of sight.
+  const lift = step(top, down) * v.lift + v.shift
+  const drawn = scene.sample(clamp(vec2(x - sway, p.uv.y - lift + stir + swing), vec2(0), vec2(1))).rgb
   // The woven border: a band 10 points wide at the edge of each width, bound in the cloth's own colors as a checker of
   // stitches, each 3 points across and a thread tall, every other one a shade darker, between two dark lines. It is
   // even across its width, so the cloth never pales toward the glass.
   const band = 10
-  const onBorder = inCloth * framed * step(0, into) * step(into, band)
-  const stitch = mod(floor(into / 3) + floor(down / v.row), 2)
+  const onBorder = inCloth * seen * string.b * step(0, into) * step(into, band)
+  const stitch = 2 * fract(0.5 * (floor(into * 0.33333) + floor(down * (1 / ROW))))
   const rim = 1 - step(1.5, into) * step(into, band - 1.5)
   const border = mix(mix(1, 0.62, stitch), 0.38, rim)
-  // The bare warp simply stops at the frame: a darker cord there read as a hard black line down the window.
-  const base = vec4(mix(drawn.rgb, plainGround.rgb, inside) * mix(1, border, onBorder), 1)
+  // The cloth runs on behind the column, as faint through the glass there as before the frame formed: a bare column
+  // read as solid dark once the frame closed (owner's screenshot, 2026-11-26).
+  const base = drawn * mix(1, border, onBorder)
 
   // Fibre: each thread's yarn is a little uneven along its length, in short slubs that follow the weft.
-  const strand = floor(p.point.y / 1.7)
-  const along = p.point.x / 9 + fract(sin(strand * 12.9898) * 43758.55) * 40
+  const strand = floor(p.point.y * 0.5882)
+  const along = p.point.x * 0.1111 + strand * 7.31
   const knot = floor(along)
-  const grain = mix(fract(sin(knot * 78.233 + strand * 12.9898) * 43758.55), fract(sin((knot + 1) * 78.233 + strand * 12.9898) * 43758.55), smoothstep(0, 1, fract(along)))
-  const fibre = 1 + (grain - 0.5) * 0.09 * onCloth
+  const slub = (n: number): number => fract(sin(n * 78.233 + strand * 12.9898) * 43758.55)
+  const fibre = 1 + (mix(slub(knot), slub(knot + 1), fract(along)) - 0.5) * 0.09 * onCloth
 
-  // A soft light crosses the woven cloth about every 18 seconds, a few percent at its brightest.
-  const crest = smoothstep(0.75, 1, sin(p.uv.x * 3 - time * 0.35 + down * 2))
-  const sheen = onCloth * moving * 0.04 * crest * crest
+  // While a turn runs, a soft light crosses the woven cloth about every 18 seconds, a few percent at its brightest.
+  const crest = max(0, sin(x * 3 - time * 0.35 + down * 2) - 0.75) * 4
+  const sheen = onCloth * busy * 0.04 * crest * crest
 
   // The loose weft: thread k of this turn lies at `centre`, and has run `reach` of the way across.
-  // Every thread keeps a whole row's thickness, so its figure reads as the row it will become: squeezing a long turn
-  // into a narrow skein cut its figures into dashes. A long turn lies a little closer, never thinner, and the beat
-  // packs them to the cloth's own pitch.
-  const spacing = v.row * mix(mix(1.6, 1.1, clamp((v.loose - 8) / 8, 0, 1)), 1, v.beat)
-  const width = v.row
+  // Every thread keeps a whole row's thickness, so its figure reads as a row of cloth: squeezing a long turn into a
+  // narrow skein cut its figures into dashes. A long turn lies a little closer, never thinner, and the beat packs them
+  // to the cloth's own pitch, edge to edge, as the rows they are about to become.
+  const spacing = ROW * mix(mix(1.6, 1.1, clamp((v.loose - 8) * 0.125, 0, 1)), 1, v.beat)
   const below = down - v.fell
   const k = floor(below / spacing)
-  const centre = v.fell + (k + 0.5) * spacing
   const reach = clamp(v.loose - k, 0, 1)
-  const wave = moving * (1 - v.beat) * 0.0016 * sin(p.uv.x * 23 + k * 1.7 + time * 2.2)
-  const d = abs(down - centre - wave)
+  const wave = busy * 0.0016 * sin(x * 23 + k * 1.7 + time * 2.2)
+  const d = abs(below - (k + 0.5) * spacing - wave)
   // The column takes no weft: a thread runs across the left width, passes behind the column and runs on across the
   // right one, so how far it has run is counted over the two widths alone.
-  const outside = 1 - inside
-  const woveWidth = mix(1, leftW + rightW, framed)
-  const runAt = mix(p.uv.x, mix(p.uv.x, leftW + p.uv.x - cr, isRight) / woveWidth, framed)
-  const line = (1 - smoothstep(width * 0.25, width * 0.45, d)) * step(0, below) * step(runAt, reach) * outside
+  const woveWidth = mix(1, leftW + rightW, seen)
+  const runAt = mix(x, mix(x, leftW + x - cr, isRight) / woveWidth, seen)
+  const line = clamp((ROW * mix(0.45, 0.52, v.beat) - d) * (5 / ROW), 0, 1) * step(0, below) * step(runAt, reach) * (1 - inside)
 
   // The shuttle: a lit head on the thread still running across, gone once it arrives or the reed beats. Framed, it
   // leaves the left width at the frame and comes out of the right one at the other.
   const run = fract(v.loose)
   const travelled = run * woveWidth
-  const headX = mix(run, mix(travelled, cr + travelled - leftW, step(leftW, travelled)), framed)
+  const headX = mix(run, mix(travelled, cr + travelled - leftW, step(leftW, travelled)), seen)
   const head = vec2(headX * size.x, (1 - (v.fell + (floor(v.loose) + 0.5) * spacing)) * size.y)
-  const glow = max(0, 1 - length(p.point - head) / 14)
-  const shuttle = glow * glow * step(0.02, run) * step(run, 0.97) * (1 - v.beat) * 0.18 * outside
+  const glow = max(0, 1 - length(p.point - head) * 0.0714)
+  const shuttle = glow * glow * step(0.02, run) * step(run, 0.97) * (1 - v.beat) * 0.18 * (1 - inside)
 
-  // Its ink is the row it will become: thread k of this turn reads the dyes and figure the Svg draws for it, at its own
-  // place under the fell, so it lands in the cloth as it looked while loose.
-  const ink = scene.sample(vec2(p.uv.x, clamp(1 - (v.fell + (k + 0.5) * v.row), 0, 1))).rgb
-  const alpha = line * (1 - 0.85 * v.beat) * 0.85
-  const lit = sheen + shuttle * moving
-  return vec4(min(mix(mix(base.rgb * fibre, ink, alpha), vec3(1), lit), vec3(1)), 1)
+  // Its ink is the cloth above the fell, mirrored: thread k reads the k-th row up from the woven edge, so a turn's
+  // threads wear the cloth's own dyes and figures. On an empty loom it reads one bare warp end, an undyed yarn.
+  const hasCloth = step(ROW * 0.5, v.fell - top)
+  const row = max(v.fell - (k + 0.5) * ROW, top + 0.5 * ROW) + v.lift + v.shift
+  const yarn = vec2((floor(x * ENDS) + 0.5) * (1 / ENDS), 1 - (v.fell + v.lift + v.shift + 0.012))
+  const ink = scene.sample(mix(yarn, vec2(x, 1 - row), hasCloth)).rgb
+  const alpha = line * mix(0.85, 1, v.beat)
+  return vec4(min(mix(mix(base * fibre, ink, alpha), vec3(1), sheen + shuttle), vec3(1)), 1)
 })
 
-// Sixty frames a second, so a pluck answers the pointer in the next frame rather than up to two later.
-export default shader({ fps: 60, passes: [strings, plucks, box, view] })
+// Sixty frames a second, so a pluck answers the pointer in the next frame rather than up to two later. An idle loom
+// draws four: see the top of this file.
+export default shader({ fps: 60, passes: [strings, weave, view] })
