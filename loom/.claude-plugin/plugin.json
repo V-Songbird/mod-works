@@ -1,0 +1,9 @@
+{
+  "name": "loom",
+  "version": "0.1.5",
+  "description": "A loom behind the conversation in the desktop app: each tool call weaves one thread, the reed beats a turn's threads in when it ends, and a compaction folds the cloth into its selvage. Press the cloth to see what a turn wove. A quiet sound plays once you turn on the speaker in the session's title bar. /loom turns it, its motion and its sound on or off.",
+  "author": { "name": "Songbird" },
+  "license": "MIT",
+  "keywords": ["theme", "backdrop", "shader", "sound", "mod", "claude-code"],
+  "types": "./types/index.d.ts"
+}

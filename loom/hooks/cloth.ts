@@ -1,0 +1,918 @@
+// The loom's cloth, as a pure function of a seed and the session's threads: no `$`, no clock.
+// A loom with no wood: the woven cloth hangs under the title bar, and its warp runs out above and below it, fading
+// into the window; a turn's loose weft lies just under the fell. The session's seed fixes the whole design before a
+// thread is laid:
+// a palette of natural dyes (eight chosen by hand, over a hundred drawn from a dyer's shelf) or one of the themes, each
+// a nod to a kind of game world with figures of its own; a weave and a figure scale; and a run of bands (thin stripes,
+// ducks, diamonds, step frets, stars, crosses, hourglasses, chevrons, serpents, landscapes, triangles, hearts, flames,
+// blocks, sunbursts, honeycomb, bricks, rings, checks, crates, and openwork lace: eyelet lozenges, scallops, hemstitch,
+// lace fans, tulle and bobbinet). Each
+// tool call weaves one more thread, so the design comes into view row by row as the session works; a long session
+// runs its oldest cloth up out of sight. The Svg is the finished picture of what is woven: it is
+// what shows under reduced motion, on a weak GPU and wherever the shader does not play.
+
+/** A thread's kind, one letter each: read, edit, execute, agent, MCP, other. */
+export type Kind = 'r' | 'e' | 'x' | 'a' | 'm' | 'o'
+
+/** The woven cloth: `rows` holds one kind letter per thread and `|` after each turn; `folds` counts compacted turns. */
+export type Woven = { rows: string; folds: number }
+
+/**
+ * Where the cloth lies, for the shader and the pointer: `top` (its upper edge), `fell` (its woven edge) and `row` (one
+ * thread) as fractions of the window's height, and the threads the window shows.
+ */
+export type Layout = {
+  top: number
+  fell: number
+  row: number
+  threads: readonly { top: number; bottom: number; kind: Kind; index: number; turn: number }[]
+  /** How far into the design the window's cloth starts, in viewBox units: what has run up out of sight. */
+  offset: number
+}
+
+export const VIEW_W = 1600
+export const VIEW_H = 1000
+/** One thread's pitch, and the side of one cell of the design, in viewBox units: about 4 points. */
+export const PITCH = 4
+const CELL = PITCH
+/**
+ * The cloth starts this far down, a little under the window's title bar (46 units tall). No wood above it: the warp
+ * runs up from the cloth and fades into the window over `WARP_UP`, gone by about the title bar's middle.
+ */
+export const TOP = 62
+const WARP_UP = 40
+/** The cloth keeps its newest rows down to about half the window; older ones run up out of sight. */
+export const MAX_ROWS = 120
+/** One warp end every this many units, the cloth's own fine sett. */
+export const WARP_PITCH = 4
+/**
+ * Bare warp hangs this far below the fell and has faded into the window by its end, never past `WARP_END`, 70% of the
+ * window's height, as `loom.ts` holds it. No wood below the cloth: the warp simply fades.
+ */
+export const WARP_RUN = 300
+export const WARP_END = 700
+
+const KINDS: Record<Kind, true> = { r: true, e: true, x: true, a: true, m: true, o: true }
+
+/** A tool's kind from its name. */
+export function kindOf(tool: string): Kind {
+  if (tool.startsWith('mcp__')) return 'm'
+  if (/^(Read|Grep|Glob|LS|WebFetch|WebSearch|NotebookRead|ToolSearch)$/.test(tool)) return 'r'
+  if (/^(Edit|Write|MultiEdit|NotebookEdit)$/.test(tool)) return 'e'
+  if (/^(Bash|PowerShell|BashOutput|KillShell|Monitor)$/.test(tool)) return 'x'
+  if (/^(Agent|Task|SendMessage)/.test(tool)) return 'a'
+  return 'o'
+}
+
+/** A seed from any text, such as the session id: FNV-1a, 32 bits. */
+export function seedOf(text: string): number {
+  let h = 0x811c9dc5
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193)
+  return h >>> 0
+}
+
+/** Addressed randomness, 0 to 1: the same seed, part and index always give the same number, whatever else is drawn. */
+export function hash(seed: number, part: number, index: number): number {
+  let h = Math.imul(seed ^ Math.imul(part + 1, 0x9e3779b1), 0x85ebca6b) ^ Math.imul(index + 1, 0xc2b2ae35)
+  h = Math.imul(h ^ (h >>> 16), 0x7feb352d)
+  h = Math.imul(h ^ (h >>> 15), 0x846ca68b)
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296
+}
+
+/** The rows the window shows: the newest `MAX_ROWS` threads, each with its turn and its index in the session. */
+export function layout(w: Woven): Layout {
+  const all: { kind: Kind; index: number; turn: number }[] = []
+  // Folded turns keep their numbers, so the turns still woven count on from them.
+  let turn = w.folds + 1
+  for (const ch of w.rows) {
+    if (ch === '|') turn++
+    else if (ch in KINDS) all.push({ kind: ch as Kind, index: all.length + 1, turn })
+  }
+  const shown = all.slice(-MAX_ROWS)
+  // Cloth woven before a compaction has run up out of sight too: a fixed stretch of the design per folded turn.
+  const wound = (all.length - shown.length) * PITCH + w.folds * 9 * PITCH
+  const top = TOP
+  const threads = shown.map((t, i) => ({ top: top + i * PITCH, bottom: top + (i + 1) * PITCH, ...t }))
+  return { top: top / VIEW_H, fell: (top + shown.length * PITCH) / VIEW_H, row: PITCH / VIEW_H, threads, offset: wound }
+}
+
+/**
+ * The thread nearest a press, `y` from the window's top (0) to its foot (1); undefined over bare warp. A press comes in
+ * steps of 1/64 of the height, wider than a thread, so the nearest thread within half a step answers, and the note
+ * names its turn rather than the thread itself.
+ */
+export function threadAt(l: Layout, y: number): Layout['threads'][number] | undefined {
+  const u = y * VIEW_H
+  let best: Layout['threads'][number] | undefined
+  for (const t of l.threads) {
+    const d = Math.abs(u - (t.top + t.bottom) / 2)
+    if (d <= VIEW_H / 128 && (!best || d < Math.abs(u - (best.top + best.bottom) / 2))) best = t
+  }
+  return best
+}
+
+/** A turn's threads as the cloth shows them: how many, and the kind most of them are, with whether all are. */
+export function turnOf(l: Layout, turn: number): { count: number; kind: Kind; isAll: boolean } {
+  const kinds = l.threads.filter(t => t.turn === turn).map(t => t.kind)
+  const tally = new Map<Kind, number>()
+  for (const k of kinds) tally.set(k, (tally.get(k) ?? 0) + 1)
+  const [kind, most] = [...tally].sort((a, b) => b[1] - a[1])[0] ?? ['o', 0]
+  return { count: kinds.length, kind, isAll: most === kinds.length }
+}
+
+// Eight dye sets a hand loom would hold, each a ground (`k0`, also the warp), a figure (`k1`), an accent (`k2`) and a
+// second stripe (`k3`): indigo with gold, as in Mixtec brocade; oat linen with madder and walnut; natural cotton with
+// indigo; cochineal red with black; jade with marigold; black wool with magenta and turquoise; marigold with purple;
+// undyed grey wool with rust. Dark mode is the same cloth by lamplight: the ground dims, and the figure and accent stay
+// lit, at least 2.5 times the ground's contrast, so a figure never sinks into its ground. `g` is the window's ground.
+type Dyes = { g: string; k0: string; k1: string; k2: string; k3: string }
+const ROOM = { light: { g: '#ebe6dc' }, dark: { g: '#15171c' } }
+export const DYES: readonly { light: Omit<Dyes, 'g'>; dark: Omit<Dyes, 'g'> }[] = [
+  { light: { k0: '#5d6cae', k1: '#e2c17a', k2: '#efe7d4', k3: '#303b70' }, dark: { k0: '#26305e', k1: '#b8975a', k2: '#9a9384', k3: '#4d5ba3' } },
+  { light: { k0: '#dccfb3', k1: '#b5573a', k2: '#6d4a33', k3: '#3e5590' }, dark: { k0: '#3a342a', k1: '#c0603f', k2: '#9a785a', k3: '#6178c0' } },
+  { light: { k0: '#e9e2d2', k1: '#3f5197', k2: '#b5573a', k3: '#8a97c4' }, dark: { k0: '#2c2b28', k1: '#7286d6', k2: '#c06444', k3: '#4f5b8e' } },
+  { light: { k0: '#b3574a', k1: '#2e2724', k2: '#e8cd92', k3: '#6c2e27' }, dark: { k0: '#8a3c31', k1: '#140f0e', k2: '#d8b874', k3: '#4a1d17' } },
+  { light: { k0: '#2f7a74', k1: '#f0b45a', k2: '#f3ead8', k3: '#1d4f4b' }, dark: { k0: '#1d4a46', k1: '#d09a4a', k2: '#b0aa9a', k3: '#0f2e2b' } },
+  { light: { k0: '#2b2628', k1: '#c2366e', k2: '#4fb3a9', k3: '#e2cf9e' }, dark: { k0: '#302a33', k1: '#c43d74', k2: '#46a69c', k3: '#a8976c' } },
+  { light: { k0: '#e7b54a', k1: '#5a2d6e', k2: '#b23d28', k3: '#8a5a1e' }, dark: { k0: '#5e4519', k1: '#c9a2e6', k2: '#e07a5c', k3: '#2a1c08' } },
+  { light: { k0: '#cfcac0', k1: '#8c3b26', k2: '#3a3a3a', k3: '#6b7a5e' }, dark: { k0: '#3a3834', k1: '#cf6c4f', k2: '#9c978d', k3: '#76866a' } },
+]
+
+type DyeSet = (typeof DYES)[number]
+
+const rgbOf = (h: string): number[] => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))
+const hexOf = (c: number[]): string => '#' + c.map(v => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, '0')).join('')
+/** A dye blended `t` of the way toward another. */
+export const blend = (a: string, b: string, t: number): string => {
+  const [x, y] = [rgbOf(a), rgbOf(b)]
+  return hexOf(x.map((v, i) => v + (y[i]! - v) * t))
+}
+const luminance = (h: string): number => {
+  const c = rgbOf(h).map(v => v / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+  return 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!
+}
+/** How far apart two dyes stand, as WCAG's contrast ratio: 1 the same, 21 black on white. */
+export const contrastOf = (a: string, b: string): number => {
+  const [x, y] = [luminance(a), luminance(b)]
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
+}
+/** A dye stepped toward `toward` until it stands `min` apart from its ground, as a dyer would brighten it. */
+const liftOff = (dye: string, ground: string, min: number, toward: string): string => {
+  let c = dye
+  for (let i = 0; i < 12 && contrastOf(c, ground) < min; i++) c = blend(c, toward, 0.15)
+  return c
+}
+
+// The dyer's shelf the further dye sets are drawn from: grounds a warp is commonly spun in, and the dyes a figure is
+// brocaded with, each named for its source.
+const GROUNDS = [
+  '#ece4d2', // natural cotton
+  '#dccfb3', // oat linen
+  '#cfcac0', // undyed grey wool
+  '#3f5197', // indigo
+  '#2b2628', // black wool
+  '#b3574a', // cochineal
+  '#2f7a74', // jade
+  '#e7b54a', // marigold
+  '#6d4a33', // walnut
+  '#6b7a3a', // moss
+  '#d9a8a0', // rose madder, pale
+  '#9fb6d6', // sky indigo, pale
+  '#7a2235', // pomegranate
+  '#c9b48a', // camel
+]
+const FIGURES = [
+  '#3f5197', // indigo
+  '#b5573a', // madder
+  '#a8324a', // cochineal crimson
+  '#6d4a33', // walnut
+  '#e2c17a', // weld gold
+  '#2e2724', // black
+  '#e7b54a', // marigold
+  '#5a2d6e', // logwood purple
+  '#2f7a74', // jade
+  '#3fa3a0', // turquoise
+  '#c2366e', // magenta
+  '#6b7a3a', // moss
+  '#8c3b26', // rust
+  '#9fb6d6', // sky
+  '#f3ead8', // cream
+  '#e0775a', // coral
+  '#7a2235', // pomegranate
+  '#f0b45a', // saffron
+]
+
+/**
+ * A light dye set by lamplight: the ground dims toward the room, and the figure and accent are brightened until they
+ * stand 2.5 apart from it again.
+ */
+const lamplight = (d: Omit<Dyes, 'g'>): DyeSet => {
+  const k0 = blend(d.k0, ROOM.dark.g, 0.75)
+  const toward = luminance(k0) < 0.18 ? '#ffffff' : '#000000'
+  return {
+    light: d,
+    dark: {
+      k0,
+      k1: liftOff(blend(d.k1, ROOM.dark.g, 0.15), k0, 2.6, toward),
+      k2: liftOff(blend(d.k2, ROOM.dark.g, 0.15), k0, 2.6, toward),
+      k3: liftOff(blend(d.k3, ROOM.dark.g, 0.4), k0, 1.5, toward),
+    },
+  }
+}
+
+/**
+ * Every further dye set, one for each ground and figure dye that stand at least 2.5 apart, in a fixed order, so a seed
+ * always draws the same cloth. Its accent is the next dye on the shelf that stands out from both; its second stripe a
+ * blend of ground and figure.
+ */
+const DRAWN: readonly DyeSet[] = GROUNDS.flatMap(g =>
+  FIGURES.flatMap((f, fi): DyeSet[] => {
+    if (contrastOf(g, f) < 2.5) return []
+    const a = FIGURES.map((_, i) => FIGURES[(fi + 7 + i) % FIGURES.length]!).find(c => c !== f && contrastOf(g, c) >= 2.5 && contrastOf(f, c) >= 1.5)
+    if (!a) return []
+    const s = contrastOf(g, blend(g, f, 0.55)) >= 1.4 ? blend(g, f, 0.55) : blend(g, f, 0.8)
+    return [lamplight({ k0: g, k1: f, k2: a, k3: s })]
+  }),
+)
+
+/**
+ * Themes: a dye set that keeps its own figures, each a nod to a kind of game world, drawn here from scratch as plain
+ * woven shapes. A themed cloth weaves mostly its own figures, and now and then one from the whole shelf.
+ */
+export const THEMES: readonly { name: string; dyes: DyeSet; motifs: readonly Motif[] }[] = [
+  ['forest hero: swords and hearts on a green tunic', { k0: '#2f6b3a', k1: '#e8c55a', k2: '#f3ead8', k3: '#1c4425' }, ['sword', 'hearts', 'diamonds', 'star']],
+  ['ash and ember: a last fire on grey stone', { k0: '#3a3633', k1: '#e07a2e', k2: '#d9c9a8', k3: '#5e5650' }, ['flame', 'cross', 'hourglass', 'steps']],
+  ['block meadow: grass over dirt, flecked with stone', { k0: '#7a5236', k1: '#7cc24a', k2: '#e0dcd2', k3: '#4f3421' }, ['voxel', 'blocks', 'steps', 'checks']],
+  ['drowned deco city: brass sunbursts on deep teal', { k0: '#123c44', k1: '#d4a94a', k2: '#e9dcc0', k3: '#2a6a6e' }, ['sunburst', 'fret', 'chevrons', 'fan']],
+  ['beehive: gold puzzle pieces, honeycomb and feathers on blue', { k0: '#2c3f8f', k1: '#e9b23c', k2: '#f3ead8', k3: '#4a5fb0' }, ['puzzle', 'honeycomb', 'feather', 'hearts']],
+  ['mushroom kingdom: spotted caps, bricks, clouds and eggs under a night sky', { k0: '#2d3a6e', k1: '#d84a3a', k2: '#f6efe0', k3: '#c9a23a' }, ['mushroom', 'bricks', 'cloud', 'egg', 'feather', 'star5']],
+  ['speed: gold rings and checks on cobalt', { k0: '#1f4fbf', k1: '#f2c230', k2: '#f4f1ea', k3: '#14307a' }, ['rings', 'checks', 'chevrons', 'landscape']],
+  ['tiki island: crates in orange and dark wood', { k0: '#d4701c', k1: '#3f2412', k2: '#f4e7c8', k3: '#9a4a14' }, ['crate', 'serpent', 'landscape', 'fret']],
+  ['armor and visor: olive plate, amber glass, a cyan shield', { k0: '#4d5a2e', k1: '#e8a93a', k2: '#9fd6e0', k3: '#2f3a1a' }, ['shield', 'rings', 'chevrons', 'hourglass']],
+  ['bounty suit: red plate, orange and a green visor', { k0: '#8a2a1c', k1: '#f0a030', k2: '#8fe0a8', k3: '#5a1a10' }, ['rings', 'steps', 'hourglass', 'shield']],
+  ['pink puff: stars and hearts on pink', { k0: '#f4bccb', k1: '#a8204a', k2: '#2b4fa0', k3: '#e48aa6' }, ['star5', 'hearts', 'birds', 'scallops']],
+  ['falling blocks: bright pieces on the night', { k0: '#1c1c2a', k1: '#3fc8e0', k2: '#f0d040', k3: '#3a3a5c' }, ['blocks', 'checks', 'steps', 'bricks']],
+  ['moth knight: pale lace on a deep blue cave', { k0: '#1e2738', k1: '#e8ecf2', k2: '#7fb0e0', k3: '#34415c' }, ['laceDiamond', 'scallops', 'serpent', 'fan']],
+  ['twin portals: blue and orange on lab white', { k0: '#e6e8ea', k1: '#1f6fd6', k2: '#c9620a', k3: '#b4bac0' }, ['rings', 'steps', 'checks', 'chevrons']],
+  ['night castle: crimson crosses on violet stone', { k0: '#2a1a2e', k1: '#d04545', k2: '#d8c8a0', k3: '#4a2f50' }, ['cross', 'fret', 'flame', 'laceDiamond']],
+  ['arcade night: pixel stars and blocks on black', { k0: '#0e0e1e', k1: '#f2d23a', k2: '#4ad06a', k3: '#2a2a52' }, ['blocks', 'rings', 'checks', 'star5']],
+  ['bridal lace: tulle, bobbinet and fans on ivory', { k0: '#f1ebdf', k1: '#7a5c48', k2: '#a8384c', k3: '#c8b99c' }, ['tulle', 'bobbinet', 'fan', 'laceDiamond', 'scallops', 'hemstitch']],
+].map(([name, dyes, motifs]) => ({ name: name as string, dyes: lamplight(dyes as Omit<Dyes, 'g'>), motifs: motifs as Motif[] }))
+
+/** Every dye set a cloth may take: the eight above, chosen by hand, the themes', then the ones drawn from the shelf. */
+export const PALETTES: readonly DyeSet[] = [...DYES, ...THEMES.map(t => t.dyes), ...DRAWN]
+
+/** How often a cloth is woven to a theme rather than from the whole shelf. */
+const THEMED = 0.4
+
+/** Which dye set a seed's cloth takes; a theme's dye set brings its theme. */
+export function paletteIndexOf(seed: number): number {
+  const u = hash(seed, 40, 0)
+  return hash(seed, 43, 0) < THEMED ? DYES.length + Math.floor(u * THEMES.length) : Math.floor(u * PALETTES.length)
+}
+
+/** A seed's theme, if its dye set is one. */
+export function themeOf(seed: number): (typeof THEMES)[number] | undefined {
+  return THEMES[paletteIndexOf(seed) - DYES.length]
+}
+
+/** The dyes of a seed's cloth, light and dark: one source for the Svg and for any other drawing of it. */
+export function dyesOf(seed: number): { light: Dyes; dark: Dyes } {
+  const d = PALETTES[paletteIndexOf(seed)]!
+  return { light: { ...ROOM.light, ...d.light }, dark: { ...ROOM.dark, ...d.dark } }
+}
+
+/**
+ * A figure on the design's grid of cells: 0 bare, 1 the figure's dye, 2 the accent, 3 an open hole of lace, where the
+ * weft is drawn out and the window shows through between the warp ends.
+ */
+type Cell = 0 | 1 | 2 | 3
+/** `tile`: the figure is an all-over ground, a net or a wall, woven edge to edge with no gap between repeats. */
+type Grid = { w: number; h: number; at: (x: number, y: number) => Cell; tile?: boolean }
+
+const bitmap = (rows: readonly string[], mirror = false): Grid => ({
+  w: rows[0]!.length,
+  h: rows.length,
+  at: (x, y) => {
+    const c = rows[y]![mirror ? rows[0]!.length - 1 - x : x]
+    return c === '#' ? 1 : c === 'o' ? 2 : c === '+' ? 3 : 0
+  },
+})
+
+const DUCK = [
+  '......###...',
+  '.....#####..',
+  '.....#o#####',
+  '......####..',
+  '#.....###...',
+  '##..######..',
+  '###########.',
+  '.#########..',
+  '..#######...',
+]
+const FRET = ['#########.', '........#.', '.######.#.', '.#....#.#.', '.#.##.#.#.', '.#.#..#.#.', '.#.####.#.', '.#......#.', '.#########']
+const FLOWER = ['..#.#..', '.#####.', '##ooo##', '.#ooo#.', '##ooo##', '.#####.', '..#.#..']
+
+/** Two ducks, the second facing the first, as one repeat. */
+function ducks(): Grid {
+  const a = bitmap(DUCK)
+  const b = bitmap(DUCK, true)
+  return { w: 2 * a.w + 4, h: a.h, at: (x, y) => (x < a.w ? a.at(x, y) : x >= a.w + 4 ? b.at(x - a.w - 4, y) : 0) }
+}
+
+/** Concentric lozenges, as in the brocade bands of a huipil, with a dot of the accent at the heart. */
+function diamonds(r: number): Grid {
+  return {
+    w: 2 * r + 1,
+    h: 2 * r + 1,
+    at: (x, y) => {
+      const d = Math.abs(x - r) + Math.abs(y - r)
+      return d === 0 ? 2 : d <= r && (r - d) % 2 === 0 ? 1 : 0
+    },
+  }
+}
+
+/** An eight-pointed star: a square and a lozenge laid together, open at its heart. */
+function star(r: number): Grid {
+  const s = Math.round(r * 0.66)
+  return {
+    w: 2 * r + 1,
+    h: 2 * r + 1,
+    at: (x, y) => {
+      const dx = Math.abs(x - r)
+      const dy = Math.abs(y - r)
+      if (dx + dy <= 1) return 2
+      return Math.max(dx, dy) <= s || dx + dy <= r ? 1 : 0
+    },
+  }
+}
+
+/** A zigzag of steps, climbing and falling, `t` cells thick. */
+function steps(n: number, t: number, isStepped: boolean): Grid {
+  return {
+    w: 2 * n,
+    h: n + t,
+    at: (x, y) => {
+      const rise = Math.abs(x - n)
+      const line = isStepped ? 2 * Math.floor(rise / 2) : rise
+      return y - line >= 0 && y - line < t ? 1 : 0
+    },
+  }
+}
+
+/** A landscape: two mountains with pines on their slopes and a sun, all from the seed. */
+function landscape(seed: number, band: number): Grid {
+  const w = 48
+  const h = 14
+  const r = (k: number): number => hash(seed, 60 + k, band)
+  const peaks = [
+    { x: 8 + r(0) * 14, top: 3 + r(1) * 4 },
+    { x: 28 + r(2) * 14, top: 2 + r(3) * 5 },
+  ]
+  const ridge = (x: number): number => Math.min(...peaks.map(p => p.top + Math.abs(x - p.x) * 0.6), h - 2)
+  const sun = { x: 4 + r(4) * 40, y: 2.5 }
+  const pines = [r(5), r(6), r(7)].map(u => Math.floor(u * w))
+  return {
+    w,
+    h,
+    at: (x, y) => {
+      if (y >= ridge(x)) return 1
+      for (const px of pines) {
+        const base = Math.round(ridge(px))
+        if (y < base && y >= base - 5 && Math.abs(x - px) <= (y - (base - 5)) / 2) return 1
+      }
+      return Math.hypot(x - sun.x, y - sun.y) <= 2 && ridge(x) > 5 ? 2 : 0
+    },
+  }
+}
+
+/** Little birds in flight, scattered from the seed. */
+function birds(seed: number, band: number): Grid {
+  const w = 30
+  const h = 8
+  const at = [0, 1, 2].map(k => ({ x: 2 + Math.floor(hash(seed, 70 + k, band) * 24), y: Math.floor(hash(seed, 73 + k, band) * 6) }))
+  return {
+    w,
+    h,
+    at: (x, y) => (at.some(b => (y === b.y && (x === b.x || x === b.x + 4)) || (y === b.y + 1 && (x === b.x + 1 || x === b.x + 3)) || (y === b.y + 2 && x === b.x + 2)) ? 1 : 0),
+  }
+}
+
+/** Lace: a lozenge outlined in the figure's dye, filled with rings of eyelets, an accent at its heart. */
+function laceDiamond(r: number): Grid {
+  return {
+    w: 2 * r + 1,
+    h: 2 * r + 1,
+    at: (x, y) => {
+      const d = Math.abs(x - r) + Math.abs(y - r)
+      return d === 0 ? 2 : d === r ? 1 : d < r && d % 2 === 0 ? 3 : 0
+    },
+  }
+}
+
+/** Lace: scalloped arches outlined in the figure's dye, each over a net of eyelets. */
+function scallops(n: number): Grid {
+  return {
+    w: 2 * n + 1,
+    h: n + 1,
+    at: (x, y) => {
+      const d = Math.hypot(x - n, y - n)
+      if (Math.abs(d - n) < 0.6) return 1
+      if (d < 1) return 2
+      return d < n - 1.5 && (x + y) % 2 === 0 ? 3 : 0
+    },
+  }
+}
+
+/** Lace: a hemstitched band, its weft drawn out between the hems and the warp left in small bundles. */
+const HEM = ['####', '+++.', '+++.', '####']
+
+/** Chevrons: a run of Vs, two cells thick. */
+function chevrons(n: number): Grid {
+  return { w: 2 * n, h: n + 1, at: (x, y) => (Math.abs(Math.abs(x - n) - (n - y)) <= 0.5 ? 1 : 0) }
+}
+
+/** A cross of four even arms, its heart in the accent. */
+function cross(r: number): Grid {
+  return {
+    w: 2 * r + 1,
+    h: 2 * r + 1,
+    at: (x, y) => {
+      const [dx, dy] = [Math.abs(x - r), Math.abs(y - r)]
+      return dx <= 1 && dy <= 1 ? 2 : dx <= 1 || dy <= 1 ? 1 : 0
+    },
+  }
+}
+
+/** An hourglass: two triangles meeting point to point, with an accent where they touch. */
+function hourglass(r: number): Grid {
+  return {
+    w: 2 * r + 1,
+    h: 2 * r + 1,
+    at: (x, y) => {
+      const [dx, dy] = [Math.abs(x - r), Math.abs(y - r)]
+      return dx === 0 && dy === 0 ? 2 : dx <= dy ? 1 : 0
+    },
+  }
+}
+
+/** A serpent: one wave running along the band, with an eye at its crest. */
+function serpent(n: number): Grid {
+  const h = Math.max(4, Math.round(n / 2))
+  return {
+    w: n,
+    h: h + 1,
+    at: (x, y) => {
+      const mid = (h / 2) * (1 - Math.sin((2 * Math.PI * x) / n))
+      if (Math.abs(y - mid) < 0.75) return 1
+      return x === Math.round(n / 4) && y === 1 ? 2 : 0
+    },
+  }
+}
+
+/** A row of plain triangles, like a sawtooth border, each with its apex in the accent. */
+function triangles(r: number): Grid {
+  return { w: 2 * r - 1, h: r, at: (x, y) => (Math.abs(x - (r - 1)) > y ? 0 : y === 0 ? 2 : 1) }
+}
+
+/** A sword standing point up: a blade with its fuller in the accent, a crossguard, a wrapped grip and a pommel. */
+const SWORD = ['...#...', '..#o#..', '..#o#..', '..#o#..', '..#o#..', '..#o#..', '#######', '...o...', '...o...', '..###..']
+/** A puzzle piece: a square with a knob on top and right and a notch at left and foot, lit at one corner. */
+const PUZZLE = [
+  '..####.....',
+  '..####.....',
+  '...##......',
+  '########...',
+  '#o######...',
+  '..######.##',
+  '...########',
+  '...########',
+  '..######.##',
+  '###..###...',
+  '##....##...',
+]
+/** A toadstool: a domed cap spotted in the accent, on a pale stem. */
+const MUSHROOM = ['...#####...', '.##o####o#.', '#####oo####', '#o####o####', '###########', '....ooo....', '...ooooo...', '...ooooo...', '....ooo....']
+/** A feather: vanes around a pale quill. */
+const FEATHER = ['...#...', '..###..', '.##o##.', '.##o##.', '###o###', '###o###', '.##o##.', '.##o##.', '..#o#..', '...o...', '...o...']
+/** A small cloud, all accent. */
+const CLOUD = ['....ooo......', '..ooooooo.oo.', '.oooooooooooo', 'ooooooooooooo', '.ooooooooooo.']
+/** A pale egg with spots of the figure's dye. */
+const EGG = ['..ooo..', '.o#ooo.', 'oooo#oo', 'o#ooooo', 'ooo#ooo', 'ooooo#o', '.o#ooo.', '..ooo..']
+
+const HEART = ['.##.##.', '#o#####', '#######', '.#####.', '..###..', '...#...']
+const FLAME = ['...#...', '...##..', '..###..', '.##o##.', '.#ooo#.', '##ooo##', '##ooo##', '.#ooo#.', '..###..']
+const STAR5 = ['....#....', '....#....', '...###...', '#########', '.###o###.', '..#####..', '..##.##..', '.##...##.', '##.....##']
+
+/** A block of earth: a grass top dripping over dirt flecked with stone, every fleck from the seed. Blocks sit edge to edge. */
+function voxel(seed: number, band: number): Grid {
+  return {
+    w: 8,
+    h: 8,
+    tile: true,
+    at: (x, y) => {
+      const u = hash(seed, 83, band * 64 + y * 8 + x)
+      return y < 2 || (y === 2 && u < 0.5) ? 1 : u < 0.15 ? 2 : 0
+    },
+  }
+}
+
+/** Falling blocks: three pieces of four squares, each square two cells, in the figure's dye and the accent by turns. */
+const PIECES = [['####', '....'], ['.##.', '.##.'], ['###.', '.#..'], ['.##.', '##..'], ['###.', '#...'], ['##..', '.##.']]
+function blocks(seed: number, band: number): Grid {
+  const picks = [0, 1, 2].map(k => PIECES[Math.floor(hash(seed, 80 + k, band) * PIECES.length)]!)
+  return {
+    w: 30,
+    h: 4,
+    at: (x, y) => {
+      const [sx, sy] = [Math.floor(x / 2), Math.floor(y / 2)]
+      const [i, c] = [Math.floor(sx / 5), sx % 5]
+      return c < 4 && picks[i]![sy]![c] === '#' ? (i % 2 ? 2 : 1) : 0
+    },
+  }
+}
+
+/**
+ * A fan of rays under an arch, an accent at its hub. Woven solid it is a deco sunburst; with `ray` 3 its rays are
+ * drawn out as lace, a bobbin-lace fan.
+ */
+function sunburst(r: number, ray: 1 | 3): Grid {
+  return {
+    w: 2 * r + 1,
+    h: r + 1,
+    at: (x, y) => {
+      const [dx, dy] = [x - r, r - y]
+      const d = Math.hypot(dx, dy)
+      if (d > r + 0.5) return 0
+      if (d > r - 0.5) return 1
+      if (d < 1.5) return 2
+      if (d < r * 0.4) return 0
+      return Math.floor((Math.atan2(dy, dx) * 10) / Math.PI) % 2 === 0 ? ray : 0
+    },
+  }
+}
+
+/**
+ * A lattice of small hexagons, edge to edge: each cell either inside a hexagon or on the lines between them. Lines
+ * alone, a wax honeycomb; hexagons in the accent, an energy shield; holes for hexagons, bobbinet, the machine-made
+ * hexagonal net of tulle.
+ */
+function hexes(hex: Cell, line: Cell): Grid {
+  return {
+    w: 12,
+    h: 10,
+    tile: true,
+    at: (x, y) => {
+      const [block, yy] = [Math.floor(y / 5), y % 5]
+      if (yy === 4) return line
+      const xx = (x + (block % 2 ? 3 : 0)) % 6
+      if (xx === 5 || ((yy === 0 || yy === 3) && (xx === 0 || xx === 4))) return line
+      return hex !== 3 && block === 0 && x < 6 && xx === 2 && yy === 1 ? 2 : hex
+    },
+  }
+}
+
+/** A wall of bricks in running bond, each lit at one corner. */
+function bricks(): Grid {
+  return {
+    w: 14,
+    h: 8,
+    tile: true,
+    at: (x, y) => {
+      const yy = y % 4
+      if (yy === 3) return 0
+      const xx = (x + (Math.floor(y / 4) % 2 ? 3 : 0)) % 7
+      return xx === 6 ? 0 : xx === 0 && yy === 0 ? 2 : 1
+    },
+  }
+}
+
+/** A ring, the quarter toward the light in the accent, like a coin catching it. */
+function rings(r: number): Grid {
+  return {
+    w: 2 * r + 1,
+    h: 2 * r + 1,
+    at: (x, y) => (Math.abs(Math.hypot(x - r, y - r) - r) < 0.6 ? (x < r && y < r ? 2 : 1) : 0),
+  }
+}
+
+/** A checkerboard in the figure's dye and the accent, edge to edge. */
+function checks(n: number): Grid {
+  return { w: 2 * n, h: 2 * n, tile: true, at: (x, y) => ((Math.floor(x / n) + Math.floor(y / n)) % 2 ? 2 : 1) }
+}
+
+/** A wooden crate: a frame braced corner to corner, nailed at its corners. */
+function crate(): Grid {
+  return {
+    w: 9,
+    h: 9,
+    at: (x, y) => {
+      if (x === 0 || y === 0 || x === 8 || y === 8) return (x === 0 || x === 8) && (y === 0 || y === 8) ? 2 : 1
+      return x === y || x + y === 8 ? 1 : 0
+    },
+  }
+}
+
+/** Tulle: a fine net of holes, each row of holes offset from the last, with a dot darned in now and then (point d'esprit). */
+function tulle(): Grid {
+  return {
+    w: 8,
+    h: 8,
+    tile: true,
+    at: (x, y) => ((x === 5 && y === 3) || (x === 1 && y === 7) ? 1 : y % 2 === 0 && (x + (y / 2) % 2) % 2 === 0 ? 3 : 0),
+  }
+}
+
+/** Every figure a band may weave, each drawn from its band's own randomness `r`, the seed and the band. */
+const MOTIFS = {
+  ducks: () => ducks(),
+  diamonds: r => diamonds(4 + Math.floor(r(1) * 4)),
+  star: r => star(4 + Math.floor(r(1) * 3)),
+  fret: () => bitmap(FRET),
+  steps: r => steps(5 + Math.floor(r(1) * 4), 1 + Math.floor(r(2) * 2), r(3) < 0.5),
+  landscape: (_, s, b) => landscape(s, b),
+  birds: (_, s, b) => birds(s, b),
+  flower: () => bitmap(FLOWER),
+  laceDiamond: r => laceDiamond(4 + Math.floor(r(1) * 4)),
+  scallops: r => scallops(4 + Math.floor(r(1) * 3)),
+  hemstitch: () => bitmap(HEM),
+  chevrons: r => chevrons(3 + Math.floor(r(1) * 4)),
+  cross: r => cross(3 + Math.floor(r(1) * 3)),
+  hourglass: r => hourglass(3 + Math.floor(r(1) * 3)),
+  serpent: r => serpent(10 + 2 * Math.floor(r(1) * 4)),
+  triangles: r => triangles(3 + Math.floor(r(1) * 3)),
+  sword: () => bitmap(SWORD),
+  puzzle: () => bitmap(PUZZLE),
+  mushroom: () => bitmap(MUSHROOM),
+  feather: () => bitmap(FEATHER),
+  cloud: () => bitmap(CLOUD),
+  egg: () => bitmap(EGG),
+  hearts: () => bitmap(HEART),
+  flame: () => bitmap(FLAME),
+  star5: () => bitmap(STAR5),
+  voxel: (_, s, b) => voxel(s, b),
+  blocks: (_, s, b) => blocks(s, b),
+  sunburst: r => sunburst(5 + Math.floor(r(1) * 3), 1),
+  fan: r => sunburst(5 + Math.floor(r(1) * 3), 3),
+  honeycomb: () => hexes(0, 1),
+  shield: () => hexes(2, 1),
+  bobbinet: () => hexes(3, 1),
+  bricks: () => bricks(),
+  rings: r => rings(3 + Math.floor(r(1) * 2)),
+  checks: r => checks(2 + Math.floor(r(1) * 2)),
+  crate: () => crate(),
+  tulle: () => tulle(),
+} satisfies Record<string, (r: (k: number) => number, seed: number, band: number) => Grid>
+
+export type Motif = keyof typeof MOTIFS
+export const MOTIF_NAMES = Object.keys(MOTIFS) as Motif[]
+
+/** A figure woven with each of its cells `s` threads wide and tall. */
+const scaled = (grid: Grid, s: number): Grid =>
+  s === 1 ? grid : { ...grid, w: grid.w * s, h: grid.h * s, at: (x, y) => grid.at(Math.floor(x / s), Math.floor(y / s)) }
+
+/**
+ * A cloth's own style, fixed by its seed like its dyes: the weave its grain shows (`plain`, `twill` in diagonals or
+ * `basket` in small squares), and whether its figures are woven fine or bold, each cell two threads wide.
+ */
+export function styleOf(seed: number): { weave: 'plain' | 'twill' | 'basket'; scale: 1 | 2 } {
+  const weave = (['plain', 'twill', 'basket'] as const)[Math.floor(hash(seed, 41, 0) * 3)]!
+  return { weave, scale: hash(seed, 42, 0) < 0.3 ? 2 : 1 }
+}
+
+/**
+ * The figure of a band: a seeded pick, with the sizes and thicknesses drawn too. A themed cloth opens with its first
+ * figure, its signature, and picks from its own figures three bands in four after that.
+ */
+export function motifOf(seed: number, band: number): Motif {
+  const r = (k: number): number => hash(seed, 50 + k, band)
+  const own = themeOf(seed)?.motifs
+  if (own && band === 1) return own[0]!
+  const pool = own && r(4) < 0.75 ? own : MOTIF_NAMES
+  return pool[Math.floor(r(0) * pool.length)]!
+}
+
+function figureOf(seed: number, band: number): Grid {
+  return MOTIFS[motifOf(seed, band)]((k: number): number => hash(seed, 50 + k, band), seed, band)
+}
+
+/** One band of the design, in design units from where the cloth starts. */
+type Band = {
+  top: number
+  h: number
+  stripes: readonly { y: number; h: number; dye: 1 | 2 | 3 }[]
+  figure?: { grid: Grid; y: number; gap: number; shift: number }
+}
+
+/** The design's bands, as far down as `end`: stripe bands and figure bands taking turns, every size from the seed. */
+function bandsTo(seed: number, end: number): Band[] {
+  const out: Band[] = []
+  for (let i = 0, top = 0; top < end; i++) {
+    const r = (k: number): number => hash(seed, 30 + k, i)
+    if (i % 2 === 0) {
+      const h = (3 + Math.floor(r(0) * 8)) * CELL
+      const stripes: Band['stripes'][number][] = []
+      const count = 1 + Math.floor(r(1) * 3)
+      for (let s = 0; s < count; s++) {
+        const thick = (1 + Math.floor(r(2 + s) * 2)) * CELL
+        const y = Math.floor(r(5 + s) * Math.max(1, h / CELL - thick / CELL)) * CELL
+        stripes.push({ y, h: thick, dye: (1 + Math.floor(r(8 + s) * 3)) as 1 | 2 | 3 })
+      }
+      out.push({ top, h, stripes })
+      top += h
+    } else {
+      const grid = scaled(figureOf(seed, i), styleOf(seed).scale)
+      const h = (grid.h + 4) * CELL
+      const gap = grid.tile ? 0 : 2 + Math.floor(r(0) * 5)
+      const edge = (r(1) < 0.5 ? 3 : 2) as 2 | 3
+      out.push({
+        top,
+        h,
+        stripes: [
+          { y: 0, h: CELL, dye: edge },
+          { y: h - CELL, h: CELL, dye: edge },
+        ],
+        figure: { grid, y: 2 * CELL, gap, shift: Math.floor(r(2) * (grid.w + gap)) * CELL },
+      })
+      top += h
+    }
+  }
+  return out
+}
+
+/**
+ * A figure's repeat as an Svg pattern: one rect for each run of cells of a dye in a row. A lace hole shows the window's
+ * ground, crossed by the one warp end of each cell.
+ */
+function figurePattern(id: string, grid: Grid, gap: number, x: number, y: number): string {
+  let rects = ''
+  let warp = ''
+  for (let row = 0; row < grid.h; row++) {
+    for (let col = 0; col < grid.w; ) {
+      const dye = grid.at(col, row)
+      let end = col + 1
+      while (end < grid.w && grid.at(end, row) === dye) end++
+      const at = `x="${col * CELL}" y="${row * CELL}" width="${(end - col) * CELL}" height="${CELL}"`
+      if (dye === 3) {
+        rects += `<rect class="g" ${at}/>`
+        for (let c = col; c < end; c++) warp += `M${c * CELL + CELL / 2} ${row * CELL}v${CELL}`
+      } else if (dye) rects += `<rect class="k${dye}" ${at}/>`
+      col = end
+    }
+  }
+  if (warp) rects += `<path class="w" stroke-width="1.5" d="${warp}"/>`
+  const w = (grid.w + gap) * CELL
+  return `<pattern id="${id}" x="${n(x)}" y="${n(y)}" width="${w}" height="${grid.h * CELL}" patternUnits="userSpaceOnUse">${rects}</pattern>`
+}
+
+/**
+ * One mark of the scene, in paint order, in viewBox units: the window's ground (`g`), the warp hanging below the cloth
+ * (`warp`) and the ground fading in over it (`fade`), the cloth's ground (`cloth`), a
+ * stripe (`stripe`, with its `dye`), a band's figure (`figure`, with its pattern `def`), the fine weave over the cloth
+ * (`grain`), the fell's shadow (`shadow`), and the warp above the cloth fading upward into the window (`rise`).
+ */
+export type Mark = {
+  y: number
+  h: number
+  paint: 'g' | 'warp' | 'fade' | 'cloth' | 'stripe' | 'figure' | 'grain' | 'shadow' | 'rise'
+  opacity: number
+  dye?: 1 | 2 | 3
+  /** For `figure`: the id of its pattern, and the pattern itself. */
+  pattern?: string
+  def?: string
+}
+
+/** Every mark of the scene for a seed and a cloth: one source for the Svg and for any other drawing of it. */
+export function marksOf(seed: number, w: Woven): Mark[] {
+  const l = layout(w)
+  const top = l.top * VIEW_H
+  const fellY = l.fell * VIEW_H
+  const marks: Mark[] = [{ y: 0, h: VIEW_H, paint: 'g', opacity: 1 }]
+  // The warp hangs from the fell and fades into the window before the foot of it.
+  const warpEnd = Math.min(WARP_END, fellY + WARP_RUN)
+  const fadeFrom = Math.min(fellY + 90, warpEnd - 60)
+  marks.push({ y: fellY, h: warpEnd - fellY, paint: 'warp', opacity: 0.55 })
+  marks.push({ y: fadeFrom, h: warpEnd - fadeFrom, paint: 'fade', opacity: 1 })
+  // The woven cloth: its ground, then the design's bands as far as the fell, cut where the window's cloth starts.
+  if (fellY > top) {
+    marks.push({ y: top, h: fellY - top, paint: 'cloth', opacity: 1 })
+    const from = l.offset
+    const to = l.offset + (fellY - top)
+    const at = (d: number): number => top + d - from
+    const clip = (y0: number, y1: number): [number, number] | undefined => {
+      const a = Math.max(y0, from)
+      const b = Math.min(y1, to)
+      return b > a ? [at(a), b - a] : undefined
+    }
+    bandsTo(seed, to).forEach((band, i) => {
+      for (const s of band.stripes) {
+        const c = clip(band.top + s.y, band.top + s.y + s.h)
+        if (c) marks.push({ y: c[0], h: c[1], paint: 'stripe', dye: s.dye, opacity: 1 })
+      }
+      const f = band.figure
+      if (!f) return
+      const y0 = band.top + f.y
+      const c = clip(y0, y0 + f.grid.h * CELL)
+      if (!c) return
+      const pattern = `f-${i}`
+      marks.push({ y: c[0], h: c[1], paint: 'figure', opacity: 1, pattern, def: figurePattern(pattern, f.grid, f.gap, -f.shift, at(y0)) })
+    })
+    marks.push({ y: top, h: fellY - top, paint: 'grain', opacity: 1 })
+    // The fell's edge casts a soft shadow on the warp, so the cloth ends as cloth, not as a cut.
+    marks.push({ y: fellY, h: 6, paint: 'shadow', opacity: 0.7 })
+  }
+  // Above the cloth the warp runs up and fades into the window, as it does below: no beam, no wood.
+  marks.push({ y: top - WARP_UP, h: WARP_UP, paint: 'warp', opacity: 0.55 })
+  marks.push({ y: top - WARP_UP, h: WARP_UP, paint: 'rise', opacity: 1 })
+  return marks
+}
+
+const css = (d: Dyes): string =>
+  `.g{fill:${d.g}}.w{stroke:${d.k0}}.f0{stop-color:${d.g};stop-opacity:0}.f1{stop-color:${d.g}}` +
+  `.k0{fill:${d.k0}}.k1{fill:${d.k1}}.k2{fill:${d.k2}}.k3{fill:${d.k3}}`
+
+const n = (v: number): string => (Math.round(v * 10) / 10).toString()
+const n2 = (v: number): string => (Math.round(v * 100) / 100).toString()
+
+/**
+ * The fine weave over the cloth, by its style, small enough to read as fabric, not as bricks. Plain: in each row a
+ * raised grain of weft between the warp ends, offset row by row, lit on its crown with a shadow where the warp dips.
+ * Twill: the floats step one thread a row, so the grain runs in fine diagonals. Basket: pairs of threads cross pairs,
+ * so it shows small squares, lying one way and then the other.
+ */
+const GRAIN = {
+  plain:
+    `<pattern id="g-rain" width="4" height="4" patternUnits="userSpaceOnUse">` +
+    `<ellipse cx="1" cy="1" rx="1.5" ry="0.9" fill="#fff" opacity="0.16"/><ellipse cx="3" cy="3" rx="1.5" ry="0.9" fill="#fff" opacity="0.16"/>` +
+    `<ellipse cx="3" cy="1.2" rx="0.6" ry="0.7" fill="#000" opacity="0.14"/><ellipse cx="1" cy="3.2" rx="0.6" ry="0.7" fill="#000" opacity="0.14"/></pattern>`,
+  twill:
+    `<pattern id="g-rain" width="4" height="4" patternUnits="userSpaceOnUse">` +
+    `<path d="M-1 1L1 -1M0 4L4 0M3 5L5 3" stroke="#fff" stroke-width="1.1" opacity="0.16"/>` +
+    `<path d="M-1 3L3 -1M1 5L5 1" stroke="#000" stroke-width="0.6" opacity="0.14"/></pattern>`,
+  basket:
+    `<pattern id="g-rain" width="8" height="8" patternUnits="userSpaceOnUse">` +
+    `<rect x="0.4" y="0.4" width="3.2" height="1.4" rx="0.7" fill="#fff" opacity="0.15"/><rect x="0.4" y="2.2" width="3.2" height="1.4" rx="0.7" fill="#fff" opacity="0.15"/>` +
+    `<rect x="4.4" y="4.4" width="3.2" height="1.4" rx="0.7" fill="#fff" opacity="0.15"/><rect x="4.4" y="6.2" width="3.2" height="1.4" rx="0.7" fill="#fff" opacity="0.15"/>` +
+    `<rect x="4.4" y="0.4" width="1.4" height="3.2" rx="0.7" fill="#fff" opacity="0.15"/><rect x="6.2" y="0.4" width="1.4" height="3.2" rx="0.7" fill="#fff" opacity="0.15"/>` +
+    `<rect x="0.4" y="4.4" width="1.4" height="3.2" rx="0.7" fill="#fff" opacity="0.15"/><rect x="2.2" y="4.4" width="1.4" height="3.2" rx="0.7" fill="#fff" opacity="0.15"/>` +
+    `<path d="M4 0V8M0 4H8" stroke="#000" stroke-width="0.5" opacity="0.16"/></pattern>`,
+}
+
+/** The whole scene as Svg markup, under 131,072 characters at its largest. */
+export function clothSvg(seed: number, w: Woven, title: string): string {
+  const marks = marksOf(seed, w)
+  const dyes = dyesOf(seed)
+  const box = (m: Mark): string => `y="${n(m.y)}" width="${VIEW_W}" height="${n(m.h)}"`
+  const parts = marks.map(m => {
+    const op = m.opacity < 1 ? ` opacity="${n2(m.opacity)}"` : ''
+    switch (m.paint) {
+      case 'g':
+        return `<rect class="g" width="${VIEW_W}" height="${VIEW_H}"/>`
+      case 'warp': {
+        // One warp end every `WARP_PITCH` units, in the cloth's own ground dye.
+        let d = ''
+        for (let x = WARP_PITCH / 2; x < VIEW_W; x += WARP_PITCH) d += `M${x} ${n(m.y)}v${n(m.h)}`
+        return `<path class="w" stroke-width="1.5" d="${d}"${op}/>`
+      }
+      case 'fade':
+        return `<rect fill="url(#f-ade)" ${box(m)}/>`
+      case 'rise':
+        return `<rect fill="url(#r-ise)" ${box(m)}/>`
+      case 'cloth':
+        return `<rect class="k0" ${box(m)}/>`
+      case 'stripe':
+        return `<rect class="k${m.dye}" ${box(m)}/>`
+      case 'figure':
+        return `<rect fill="url(#${m.pattern})" ${box(m)}/>`
+      case 'grain':
+        return `<rect fill="url(#g-rain)" ${box(m)}/>`
+      case 'shadow':
+        return `<rect fill="url(#d-rop)" ${box(m)}${op}/>`
+    }
+  })
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${VIEW_W} ${VIEW_H}" preserveAspectRatio="none" width="${VIEW_W}" height="${VIEW_H}">` +
+    `<title>${title}</title>` +
+    `<style>${css(dyes.light)}@media (prefers-color-scheme:dark){${css(dyes.dark)}}</style>` +
+    `<defs>` +
+    marks.map(m => m.def ?? '').join('') +
+    GRAIN[styleOf(seed).weave] +
+    `<linearGradient id="r-ise" x1="0" y1="1" x2="0" y2="0"><stop offset="0" class="f0"/><stop offset="1" class="f1"/></linearGradient>` +
+    `<linearGradient id="f-ade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="f0"/><stop offset="1" class="f1"/></linearGradient>` +
+    `<linearGradient id="d-rop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0.22"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>` +
+    `</defs>` +
+    parts.join('') +
+    `</svg>`
+  )
+}
+
+/** Folds the woven turns out of sight, as a compaction does: the rows go, their turns are counted. */
+export function fold(w: Woven): Woven {
+  const turns = (w.rows.match(/\|/g) ?? []).length
+  return { rows: '', folds: w.folds + turns }
+}
+
+/** The terminal's line: what the cloth holds, in words. */
+export function countOf(w: Woven): { threads: number; turns: number } {
+  return { threads: w.rows.replace(/\|/g, '').length, turns: (w.rows.match(/\|/g) ?? []).length }
+}
