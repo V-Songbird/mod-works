@@ -1,7 +1,7 @@
 {
   "name": "songbird-mods",
   "owner": { "name": "Songbird" },
-  "description": "Songbird's Claude Code mods: usage-ribbon, task-note-keeper, git-pane and loom.",
+  "description": "Songbird's Claude Code mods: usage-ribbon, task-note-keeper, git-pane, loom and decision-guard.",
   "plugins": [
     {
       "name": "usage-ribbon",
@@ -22,6 +22,11 @@
       "name": "loom",
       "source": "./loom",
       "description": "A loom behind the conversation in the desktop app: each tool call weaves a thread, each turn a band, with an optional quiet sound; a status line in the terminal."
+    },
+    {
+      "name": "decision-guard",
+      "source": "./decision-guard",
+      "description": "When a fast yes answers a high-stakes question in the desktop app's next-step box, holds it and asks once more, saying what the decision changes."
     }
   ]
 }

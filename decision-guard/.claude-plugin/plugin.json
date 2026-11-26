@@ -1,0 +1,8 @@
+{
+  "name": "decision-guard",
+  "version": "0.1.0",
+  "description": "When a fast yes answers a high-stakes question in the next-step box, holds it and asks once more before it reaches the model.",
+  "author": { "name": "Songbird" },
+  "license": "MIT",
+  "types": "./types/index.d.ts"
+}
