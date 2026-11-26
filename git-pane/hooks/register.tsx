@@ -321,11 +321,23 @@ export const ES: typeof EN = {
 }
 type Strings = typeof EN
 
-/** Whether a language value names Spanish: a BCP 47 tag such as "es-419", or free text such as "Español" or "Spanish". */
-export const isSpanish = (v: unknown): boolean => {
-  if (typeof v !== 'string') return false
-  const t = v.trim().toLowerCase()
-  return /^es(?:$|[-_])/.test(t) || ['en', 'es'].some(d => t.startsWith(new Intl.DisplayNames([d], { type: 'language' }).of('es')!.toLowerCase()))
+/**
+ * Every language the pane speaks, by its ISO 639-1 code. English is the complete base. To add a language, write its
+ * table beside ES, typed `typeof EN` so a missing key fails the type check, and add it here; nothing else changes.
+ */
+export const STRINGS: Record<string, Strings> = { en: EN, es: ES }
+
+const bare = (s: string): string => s.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase()
+
+/**
+ * The code in STRINGS a language value names: a BCP 47 tag such as "es-419", or its name in English or in any language
+ * of STRINGS, such as "Español", "Spanish" or "inglés", accents optional.
+ */
+export const languageOf = (v: unknown): string | undefined => {
+  if (typeof v !== 'string') return undefined
+  const t = bare(v)
+  const codes = Object.keys(STRINGS)
+  return codes.find(c => new RegExp(`^${c}(?:$|[-_])`).test(t) || [...codes, c].some(d => t.startsWith(bare(new Intl.DisplayNames([d], { type: 'language' }).of(c)!))))
 }
 
 /**
@@ -340,10 +352,10 @@ async function stringsOf($: EngineInterface): Promise<Strings> {
     const home = await $.env.get('HOME')
     const config = appData ? `${appData}/Claude/config.json` : home ? `${home}/Library/Application Support/Claude/config.json` : ''
     const locale: unknown = config && JSON.parse(String(await $.fs.read(config))).locale
-    if (typeof locale === 'string' && locale.trim()) return isSpanish(locale) ? ES : EN
+    if (typeof locale === 'string' && locale.trim()) return STRINGS[languageOf(locale) ?? 'en'] ?? EN
   } catch {}
   try {
-    return isSpanish(await $.settings.read({ key: 'language' })) ? ES : EN
+    return STRINGS[languageOf(await $.settings.read({ key: 'language' })) ?? 'en'] ?? EN
   } catch {
     return EN
   }

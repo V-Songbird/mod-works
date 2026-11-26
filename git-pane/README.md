@@ -9,7 +9,7 @@ The pane shows:
 - **Branches**: the local branches, grouped in folders by name, with their upstream and how far each is from the current commit. The current one has a filled dot.
 - **History**: the commit graph of `HEAD`, the branches, the remotes and the tags, 60 commits at a time. **Show more** reads 60 more. A history without forks shows one commit per line, without the graph column.
 
-The pane speaks Spanish when Claude Code's `language` setting names Spanish, such as `Español` or `es-MX`. Otherwise it speaks English, with the labels shown here.
+The pane speaks English or Spanish. On the desktop app it follows the app's interface language. Elsewhere it follows Claude Code's `language` setting, such as `Español` or `es-MX`. Any other language gets English, with the labels shown here. To add a language, see [Add a language](#add-a-language).
 
 ## What it adds to the host
 
@@ -61,6 +61,16 @@ Apart from **Fetch**, **Stage**, **Unstage** and **Rename**, the pane only reads
 The pane reads the repository when it opens, after each turn and with **Refresh**. While it is open, it also reads again after each Bash or PowerShell call. It never calls a model to read.
 
 The per-branch counts come from a second `git for-each-ref` with `%(ahead-behind:HEAD)`, after the pane has drawn, so the first paint does not wait for them.
+
+## Add a language
+
+All of the pane's words are in `hooks/register.tsx`. `EN` holds the English table and `ES` the Spanish one.
+
+1. Copy `ES`, name it after the language, such as `PT`, and type it `typeof EN`. Then the type check names any key you missed.
+2. Translate every value. Set `locale` to the language's code, such as `pt`, so dates and numbers follow it too.
+3. Add it to `STRINGS` under its ISO 639-1 code: `{ en: EN, es: ES, pt: PT }`.
+
+Nothing else changes. The pane then picks the language from a tag such as `pt-BR` or a name such as `Português` or `Portuguese`.
 
 ## Install
 
