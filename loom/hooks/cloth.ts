@@ -530,6 +530,12 @@ function birds(seed: number, band: number): Grid {
   }
 }
 
+/**
+ * Whether ring `k` of a lace net is open: rings two cells wide between threads one cell wide. Eyelets a cell apart
+ * read as grey static woven fine and as a checkerboard woven bold (render-critic, 2026-11-26).
+ */
+const open = (k: number): boolean => k % 3 !== 0
+
 /** Lace: a lozenge outlined in the figure's dye, filled with rings of eyelets, an accent at its heart. */
 function laceDiamond(r: number): Grid {
   return {
@@ -537,12 +543,12 @@ function laceDiamond(r: number): Grid {
     h: 2 * r + 1,
     at: (x, y) => {
       const d = Math.abs(x - r) + Math.abs(y - r)
-      return d === 0 ? 2 : d === r ? 1 : d < r && d % 2 === 0 ? 3 : 0
+      return d === 0 ? 2 : d === r ? 1 : d < r && open(d) ? 3 : 0
     },
   }
 }
 
-/** Lace: scalloped arches outlined in the figure's dye, each over a net of eyelets. */
+/** Lace: scalloped arches outlined in the figure's dye, each over rings of eyelets. */
 function scallops(n: number): Grid {
   return {
     w: 2 * n + 1,
@@ -551,7 +557,7 @@ function scallops(n: number): Grid {
       const d = Math.hypot(x - n, y - n)
       if (Math.abs(d - n) < 0.6) return 1
       if (d < 1) return 2
-      return d < n - 1.5 && (x + y) % 2 === 0 ? 3 : 0
+      return d < n - 1.5 && open(Math.round(d)) ? 3 : 0
     },
   }
 }
@@ -791,14 +797,15 @@ function crate(): Grid {
   }
 }
 
-/** Tulle: a fine net of holes, each row of holes offset from the last, with a dot darned in now and then (point d'esprit). */
-function tulle(): Grid {
-  return {
-    w: 8,
-    h: 8,
-    tile: true,
-    at: (x, y) => ((x === 5 && y === 3) || (x === 1 && y === 7) ? 1 : y % 2 === 0 && (x + (y / 2) % 2) % 2 === 0 ? 3 : 0),
-  }
+/**
+ * Tulle: a fine net of holes, each row of holes offset from the last, with a dot darned in now and then (point
+ * d'esprit). Woven fine, each hole is two cells square, as it is woven bold.
+ */
+function tulle(fine: boolean): Grid {
+  const hole = fine
+    ? (x: number, y: number) => y % 4 < 2 && (x + (y < 4 ? 0 : 2)) % 4 < 2
+    : (x: number, y: number) => y % 2 === 0 && (x + (y / 2) % 2) % 2 === 0
+  return { w: 8, h: 8, tile: true, at: (x, y) => ((x === 5 && y === 3) || (x === 1 && y === 7) ? 1 : hole(x, y) ? 3 : 0) }
 }
 
 /** Every figure a band may weave, each drawn from its band's own randomness `r`, the seed and the band. */
@@ -839,7 +846,7 @@ const MOTIFS = {
   rings: r => rings(3 + Math.floor(r(1) * 2)),
   checks: r => checks(2 + Math.floor(r(1) * 2)),
   crate: () => paint(crate(), { 1: '#b0682a', 2: '#f0c860' }),
-  tulle: () => tulle(),
+  tulle: (_, s) => tulle(styleOf(s).scale === 1),
   triforce: () => bitmap(TRIFORCE, false, GOLD),
   ocarina: () => bitmap(OCARINA, false, { b: '#3a6fd0', l: '#9cc0f4', h: '#14204a' }),
   heroShield: () => bitmap(HERO_SHIELD, false, { s: '#c8ccd4', b: '#2b4fa0', r: '#c8302c', y: GOLD.y }),
@@ -971,14 +978,12 @@ function bandsTo(seed: number, end: number): Band[] {
 /**
  * A figure's repeat as an Svg pattern: one rect for each run of cells of a dye in a row. A lace hole is left unpainted,
  * so the window shows through it, crossed by the one warp end of each cell. A `sheer` figure lies on no cloth: its
- * bare cells, and the gap between repeats, are a veil of the mid shade. Woven `fine`, a cell is one thread, and holes
- * a cell apart read as static (render-critic, 2026-11-26), so a fine hole keeps half the veil.
+ * bare cells, and the gap between repeats, are a veil of the mid shade.
  */
-function figurePattern(id: string, grid: Grid, gap: number, x: number, y: number, sheer: boolean, fine: boolean): string {
+function figurePattern(id: string, grid: Grid, gap: number, x: number, y: number, sheer: boolean): string {
   let rects = ''
   let warp = ''
-  const veil = `class="k3" fill-opacity="${SHEER}"`
-  const thin = `class="k3" fill-opacity="${SHEER / 2}"`
+  let holes = ''
   for (let row = 0; row < grid.h; row++) {
     for (let col = 0; col < grid.w; ) {
       const dye = grid.at(col, row)
@@ -987,17 +992,19 @@ function figurePattern(id: string, grid: Grid, gap: number, x: number, y: number
       const at = `x="${col * CELL}" y="${row * CELL}" width="${(end - col) * CELL}" height="${CELL}"`
       if (dye === 3) {
         for (let c = col; c < end; c++) warp += `M${c * CELL + CELL / 2} ${row * CELL}v${CELL}`
-        if (fine) rects += `<rect ${thin} ${at}/>`
+        holes += `M${col * CELL} ${row * CELL}h${(end - col) * CELL}v${CELL}h${(col - end) * CELL}z`
       } else if (typeof dye === 'string') rects += `<rect fill="${dye}" ${at}/>`
       else if (dye) rects += `<rect class="k${dye}" ${at}/>`
-      else if (sheer) rects += `<rect ${veil} ${at}/>`
       col = end
     }
   }
-  if (sheer && gap) rects += `<rect ${veil} x="${grid.w * CELL}" width="${gap * CELL}" height="${grid.h * CELL}"/>`
-  if (warp) rects += `<path class="w" stroke-width="${HOLE_WARP}" d="${warp}"/>`
   const w = (grid.w + gap) * CELL
-  return `<pattern id="${id}" x="${n(x)}" y="${n(y)}" width="${w}" height="${grid.h * CELL}" patternUnits="userSpaceOnUse">${rects}</pattern>`
+  const h = grid.h * CELL
+  // The veil is one shape, the whole repeat less its holes: abutting see-through runs drew a seam between rows, which
+  // read as a faint rectangle behind each figure (render-critic, 2026-11-26).
+  const veil = sheer ? `<path class="k3" fill-opacity="${SHEER}" fill-rule="evenodd" d="M0 0h${w}v${h}h${-w}z${holes}"/>` : ''
+  if (warp) rects += `<path class="w" stroke-width="${HOLE_WARP}" d="${warp}"/>`
+  return `<pattern id="${id}" x="${n(x)}" y="${n(y)}" width="${w}" height="${h}" patternUnits="userSpaceOnUse">${veil}${rects}</pattern>`
 }
 
 /**
@@ -1041,7 +1048,6 @@ export function marksOf(seed: number, w: Woven, loose = 0): Mark[] {
       return b > a ? [at(a), b - a] : undefined
     }
     const bands = bandsTo(seed, to)
-    const fine = styleOf(seed).scale === 1
     // A figure shows only whole: one the window's top or the fell cuts is woven as plain ground until all its rows are
     // in. A cut figure read as stumps in about half of all cloths (render-critic, 2026-11-26).
     const whole = (band: Band): Band['figure'] => {
@@ -1078,7 +1084,7 @@ export function marksOf(seed: number, w: Woven, loose = 0): Mark[] {
         const y0 = band.top + f.y
         const c = whole(band) && clip(y0, y0 + f.grid.h * CELL)
         const pattern = `f-${i}`
-        if (c) marks.push({ y: c[0], h: c[1], paint: 'figure', opacity: 1, pattern, def: figurePattern(pattern, f.grid, f.gap, -f.shift, at(y0), f.sheer, fine) })
+        if (c) marks.push({ y: c[0], h: c[1], paint: 'figure', opacity: 1, pattern, def: figurePattern(pattern, f.grid, f.gap, -f.shift, at(y0), f.sheer) })
         stripes(false)
       }
     })
