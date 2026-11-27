@@ -2,11 +2,11 @@
 // A loom with no wood: the woven cloth hangs under the title bar, and its warp runs out above and below it, fading
 // into the window; a turn's loose weft lies just under the fell. The session's seed fixes the whole design before a
 // thread is laid:
-// a palette of natural dyes (eight chosen by hand, over a hundred drawn from a dyer's shelf) or one of the themes, each
-// a nod to a kind of game world with figures of its own; a weave and a figure scale; and a run of bands (thin stripes,
-// ducks, diamonds, step frets, stars, crosses, hourglasses, chevrons, serpents, landscapes, triangles, hearts, flames,
-// blocks, sunbursts, honeycomb, bricks, rings, checks, crates, and openwork lace: eyelet lozenges, scallops, hemstitch,
-// lace fans, tulle and bobbinet). Each
+// one theme, a game's world or a textile tradition, lace, nature or animals, with its own figures and dye sets (a
+// game's its own; the others' from a dyer's shelf); a weave and a figure scale; and a run of bands (thin stripes and
+// the theme's figures: ducks, diamonds, step frets, stars, crosses, hourglasses, chevrons, serpents, landscapes,
+// triangles, hearts, flames, blocks, sunbursts, honeycomb, bricks, rings, checks, crates, and openwork lace: eyelet
+// lozenges, scallops, hemstitch, lace fans, tulle and bobbinet). Each
 // tool call weaves one more thread, so the design comes into view row by row as the session works; a long session
 // runs its oldest cloth up out of sight. The Svg is the finished picture of what is woven: it is
 // what shows under reduced motion, on a weak GPU and wherever the shader does not play.
@@ -184,22 +184,23 @@ const liftOff = (dye: string, ground: string, min: number, toward: string): stri
 
 // The dyer's shelf the further dye sets are drawn from: grounds a warp is commonly spun in, and the dyes a figure is
 // brocaded with, each named for its source.
-const GROUNDS = [
-  '#ece4d2', // natural cotton
-  '#dccfb3', // oat linen
-  '#cfcac0', // undyed grey wool
-  '#3f5197', // indigo
-  '#2b2628', // black wool
-  '#b3574a', // cochineal
-  '#2f7a74', // jade
-  '#e7b54a', // marigold
-  '#6d4a33', // walnut
-  '#6b7a3a', // moss
-  '#d9a8a0', // rose madder, pale
-  '#9fb6d6', // sky indigo, pale
-  '#7a2235', // pomegranate
-  '#c9b48a', // camel
-]
+const GROUNDS = {
+  cotton: '#ece4d2', // natural cotton
+  linen: '#dccfb3', // oat linen
+  grey: '#cfcac0', // undyed grey wool
+  indigo: '#3f5197',
+  black: '#2b2628', // black wool
+  cochineal: '#b3574a',
+  jade: '#2f7a74',
+  marigold: '#e7b54a',
+  walnut: '#6d4a33',
+  moss: '#6b7a3a',
+  rose: '#d9a8a0', // rose madder, pale
+  sky: '#9fb6d6', // sky indigo, pale
+  pomegranate: '#7a2235',
+  camel: '#c9b48a',
+}
+type Ground = keyof typeof GROUNDS
 const FIGURES = [
   '#3f5197', // indigo
   '#b5573a', // madder
@@ -300,57 +301,87 @@ export const DYES: readonly DyeSet[] = HAND.map(d => tune(d))
  * always draws the same cloth. Its accent is the next dye on the shelf that stands out from both and keeps the harmony
  * rule with them; its second stripe a blend of ground and figure. A ground and figure that clash are left off the shelf.
  */
-const DRAWN: readonly DyeSet[] = GROUNDS.flatMap(g =>
-  FIGURES.flatMap((f, fi): DyeSet[] => {
-    if (contrastOf(g, f) < 2.5 || clashes(lchOf(g), lchOf(f))) return []
-    const a = FIGURES.map((_, i) => FIGURES[(fi + 7 + i) % FIGURES.length]!).find(
-      c => c !== f && contrastOf(g, c) >= 2.5 && contrastOf(f, c) >= 1.5 && !clashes(lchOf(g), lchOf(c)) && !clashes(lchOf(f), lchOf(c)),
-    )
-    if (!a) return []
-    const s = contrastOf(g, blend(g, f, 0.55)) >= 1.4 ? blend(g, f, 0.55) : blend(g, f, 0.8)
-    return [tune({ k0: g, k1: f, k2: a, k3: s })]
-  }),
-)
+const SHELF = Object.fromEntries(
+  Object.entries(GROUNDS).map(([name, g]) => [
+    name,
+    FIGURES.flatMap((f, fi): DyeSet[] => {
+      if (contrastOf(g, f) < 2.5 || clashes(lchOf(g), lchOf(f))) return []
+      const a = FIGURES.map((_, i) => FIGURES[(fi + 7 + i) % FIGURES.length]!).find(
+        c => c !== f && contrastOf(g, c) >= 2.5 && contrastOf(f, c) >= 1.5 && !clashes(lchOf(g), lchOf(c)) && !clashes(lchOf(f), lchOf(c)),
+      )
+      if (!a) return []
+      const s = contrastOf(g, blend(g, f, 0.55)) >= 1.4 ? blend(g, f, 0.55) : blend(g, f, 0.8)
+      return [tune({ k0: g, k1: f, k2: a, k3: s })]
+    }),
+  ]),
+) as Record<Ground, DyeSet[]>
+const DRAWN: readonly DyeSet[] = Object.values(SHELF).flat()
+
+type Theme = { name: string; game: boolean; dyes: readonly DyeSet[]; motifs: readonly Motif[] }
+/** A theme from its own dye sources, each tuned. */
+const game = (name: string, dyes: readonly Omit<Dyes, 'g'>[], motifs: readonly Motif[]): Theme => ({ name, game: true, dyes: dyes.map(tune), motifs })
+/** A theme of no game, dyed from the shelf: the sets drawn on its grounds, and any set of its own. */
+const shelf = (name: string, grounds: readonly Ground[], motifs: readonly Motif[], own: readonly DyeSet[] = []): Theme => ({
+  name,
+  game: false,
+  dyes: [...own, ...grounds.flatMap(g => SHELF[g])],
+  motifs,
+})
 
 /**
- * Themes: a dye set that keeps its own figures, each a nod to a kind of game world, drawn here from scratch as plain
- * woven shapes. A themed cloth weaves mostly its own figures, and now and then one from the whole shelf.
+ * Themes: every cloth weaves one, and only its figures. A game's theme carries the game's real name and the game's
+ * own recognizable dyes, but its figures are plain woven shapes drawn here from scratch that evoke its world: no
+ * character, logo or sprite of the game. The other themes take their dyes from the shelf, each from its own grounds,
+ * so every drawn set still belongs to exactly one theme. A theme's first figure is its signature: its cloth opens with it.
  */
-export const THEMES: readonly { name: string; dyes: DyeSet; motifs: readonly Motif[] }[] = [
-  ['forest hero: swords and hearts on a green tunic', { k0: '#2f6b3a', k1: '#e8c55a', k2: '#f3ead8', k3: '#1c4425' }, ['sword', 'hearts', 'diamonds', 'star']],
-  ['ash and ember: a last fire on grey stone', { k0: '#3a3633', k1: '#e07a2e', k2: '#d9c9a8', k3: '#5e5650' }, ['flame', 'cross', 'hourglass', 'steps']],
-  ['block meadow: grass over dirt, flecked with stone', { k0: '#7a5236', k1: '#7cc24a', k2: '#e0dcd2', k3: '#4f3421' }, ['voxel', 'blocks', 'steps', 'checks']],
-  ['drowned deco city: brass sunbursts on deep teal', { k0: '#123c44', k1: '#d4a94a', k2: '#e9dcc0', k3: '#2a6a6e' }, ['sunburst', 'fret', 'chevrons', 'fan']],
-  ['beehive: gold puzzle pieces, honeycomb and feathers on blue', { k0: '#2c3f8f', k1: '#e9b23c', k2: '#f3ead8', k3: '#4a5fb0' }, ['puzzle', 'honeycomb', 'feather', 'hearts']],
-  ['mushroom kingdom: spotted caps, bricks, clouds and eggs under a night sky', { k0: '#2d3a6e', k1: '#d84a3a', k2: '#f6efe0', k3: '#c9a23a' }, ['mushroom', 'bricks', 'cloud', 'egg', 'feather', 'star5']],
-  ['speed: gold rings and checks on cobalt', { k0: '#1f4fbf', k1: '#f2c230', k2: '#f4f1ea', k3: '#14307a' }, ['rings', 'checks', 'chevrons', 'landscape']],
-  ['tiki island: crates in orange and dark wood', { k0: '#d4701c', k1: '#3f2412', k2: '#f4e7c8', k3: '#9a4a14' }, ['crate', 'serpent', 'landscape', 'fret']],
-  ['armor and visor: olive plate, amber glass, a cyan shield', { k0: '#4d5a2e', k1: '#e8a93a', k2: '#9fd6e0', k3: '#2f3a1a' }, ['shield', 'rings', 'chevrons', 'hourglass']],
-  ['bounty suit: red plate, orange and a green visor', { k0: '#8a2a1c', k1: '#f0a030', k2: '#8fe0a8', k3: '#5a1a10' }, ['rings', 'steps', 'hourglass', 'shield']],
-  ['pink puff: stars and hearts on pink', { k0: '#f4bccb', k1: '#a8204a', k2: '#2b4fa0', k3: '#e48aa6' }, ['star5', 'hearts', 'birds', 'scallops']],
-  ['falling blocks: bright pieces on the night', { k0: '#1c1c2a', k1: '#3fc8e0', k2: '#f0d040', k3: '#3a3a5c' }, ['blocks', 'checks', 'steps', 'bricks']],
-  ['moth knight: pale lace on a deep blue cave', { k0: '#1e2738', k1: '#e8ecf2', k2: '#7fb0e0', k3: '#34415c' }, ['laceDiamond', 'scallops', 'serpent', 'fan']],
-  ['twin portals: blue and orange on lab white', { k0: '#e6e8ea', k1: '#1f6fd6', k2: '#c9620a', k3: '#b4bac0' }, ['rings', 'steps', 'checks', 'chevrons']],
-  ['night castle: crimson crosses on violet stone', { k0: '#2a1a2e', k1: '#d04545', k2: '#d8c8a0', k3: '#4a2f50' }, ['cross', 'fret', 'flame', 'laceDiamond']],
-  ['arcade night: pixel stars and blocks on black', { k0: '#0e0e1e', k1: '#f2d23a', k2: '#4ad06a', k3: '#2a2a52' }, ['blocks', 'rings', 'checks', 'star5']],
-  ['bridal lace: tulle, bobbinet and fans on ivory', { k0: '#f1ebdf', k1: '#7a5c48', k2: '#a8384c', k3: '#c8b99c' }, ['tulle', 'bobbinet', 'fan', 'laceDiamond', 'scallops', 'hemstitch']],
-].map(([name, dyes, motifs]) => ({ name: name as string, dyes: tune(dyes as Omit<Dyes, 'g'>), motifs: motifs as Motif[] }))
+export const THEMES: readonly Theme[] = [
+  game('The Legend of Zelda: swords and hearts on a green tunic', [{ k0: '#2f6b3a', k1: '#e8c55a', k2: '#f3ead8', k3: '#1c4425' }], ['sword', 'hearts', 'diamonds', 'star']),
+  game('Dark Souls: a last fire on grey stone', [{ k0: '#3a3633', k1: '#e07a2e', k2: '#d9c9a8', k3: '#5e5650' }], ['flame', 'cross', 'hourglass', 'steps']),
+  game('Minecraft: grass over dirt, flecked with stone', [{ k0: '#7a5236', k1: '#7cc24a', k2: '#e0dcd2', k3: '#4f3421' }], ['voxel', 'bricks', 'steps', 'checks']),
+  game('BioShock: brass sunbursts on deep teal', [{ k0: '#123c44', k1: '#d4a94a', k2: '#e9dcc0', k3: '#2a6a6e' }], ['sunburst', 'fret', 'chevrons', 'fan']),
+  game('Banjo-Kazooie: gold puzzle pieces, honeycomb and feathers on blue', [{ k0: '#2c3f8f', k1: '#e9b23c', k2: '#f3ead8', k3: '#4a5fb0' }], ['puzzle', 'honeycomb', 'feather', 'egg']),
+  game(
+    'Super Mario: spotted caps, bricks, clouds and eggs under a night sky or a day one',
+    [
+      { k0: '#2d3a6e', k1: '#d84a3a', k2: '#f6efe0', k3: '#c9a23a' },
+      { k0: '#5c94fc', k1: '#7a4a0c', k2: '#f6efe0', k3: '#c84c0c' },
+    ],
+    ['mushroom', 'bricks', 'cloud', 'egg', 'feather', 'star5'],
+  ),
+  game('Sonic the Hedgehog: gold rings and checks on cobalt', [{ k0: '#1f4fbf', k1: '#f2c230', k2: '#f4f1ea', k3: '#14307a' }], ['rings', 'checks', 'chevrons', 'landscape']),
+  game('Crash Bandicoot: crates in orange and dark wood', [{ k0: '#d4701c', k1: '#3f2412', k2: '#f4e7c8', k3: '#9a4a14' }], ['crate', 'serpent', 'landscape', 'fret']),
+  game('Halo: olive plate, amber glass, a cyan shield', [{ k0: '#4d5a2e', k1: '#e8a93a', k2: '#9fd6e0', k3: '#2f3a1a' }], ['shield', 'rings', 'chevrons', 'hourglass']),
+  game('Metroid: red plate, orange and a green visor', [{ k0: '#8a2a1c', k1: '#f0a030', k2: '#8fe0a8', k3: '#5a1a10' }], ['rings', 'steps', 'hourglass', 'shield']),
+  game('Kirby: stars and hearts on pink', [{ k0: '#f4bccb', k1: '#a8204a', k2: '#2b4fa0', k3: '#e48aa6' }], ['star5', 'hearts', 'birds', 'scallops']),
+  game('Tetris: bright pieces on the night', [{ k0: '#1c1c2a', k1: '#3fc8e0', k2: '#f0d040', k3: '#3a3a5c' }], ['blocks', 'checks', 'steps', 'bricks']),
+  game('Hollow Knight: pale lace on a deep blue cave', [{ k0: '#1e2738', k1: '#e8ecf2', k2: '#7fb0e0', k3: '#34415c' }], ['laceDiamond', 'scallops', 'serpent', 'fan']),
+  game('Portal: blue and orange on lab white', [{ k0: '#e6e8ea', k1: '#1f6fd6', k2: '#c9620a', k3: '#b4bac0' }], ['rings', 'steps', 'checks', 'chevrons']),
+  game('Castlevania: crimson crosses on violet stone', [{ k0: '#2a1a2e', k1: '#d04545', k2: '#d8c8a0', k3: '#4a2f50' }], ['cross', 'fret', 'flame', 'laceDiamond']),
+  game('Pac-Man: yellow pellets in a blue maze on black', [{ k0: '#0e0e1e', k1: '#f2d23a', k2: '#3a5ae8', k3: '#2a2a52' }], ['rings', 'fret', 'steps', 'chevrons']),
+  shelf('textile tradition: brocade lozenges, frets and stars', ['indigo', 'black', 'cochineal', 'pomegranate'], ['diamonds', 'star', 'fret', 'steps', 'triangles', 'cross', 'hourglass', 'chevrons', 'serpent'], DYES),
+  shelf('lace: tulle, bobbinet and fans', ['cotton', 'grey', 'rose'], ['tulle', 'bobbinet', 'fan', 'laceDiamond', 'scallops', 'hemstitch'], [
+    tune({ k0: '#f1ebdf', k1: '#7a5c48', k2: '#a8384c', k3: '#c8b99c' }),
+  ]),
+  shelf('nature: flowers, mountains, clouds and the sun', ['jade', 'moss', 'marigold'], ['flower', 'landscape', 'cloud', 'sunburst', 'mushroom']),
+  shelf('animals: ducks, birds, feathers and eggs', ['walnut', 'camel', 'sky', 'linen'], ['ducks', 'birds', 'feather', 'egg', 'honeycomb', 'serpent']),
+]
 
-/** Every dye set a cloth may take: the eight above, chosen by hand, the themes', then the ones drawn from the shelf. */
-export const PALETTES: readonly DyeSet[] = [...DYES, ...THEMES.map(t => t.dyes), ...DRAWN]
+/** Every dye set a cloth may take, each once: the eight above, chosen by hand, the themes' own, then the shelf's. */
+export const PALETTES: readonly DyeSet[] = [...new Set([...DYES, ...THEMES.flatMap(t => t.dyes), ...DRAWN])]
 
-/** How often a cloth is woven to a theme rather than from the whole shelf. */
-const THEMED = 0.4
-
-/** Which dye set a seed's cloth takes; a theme's dye set brings its theme. */
-export function paletteIndexOf(seed: number): number {
-  const u = hash(seed, 40, 0)
-  return hash(seed, 43, 0) < THEMED ? DYES.length + Math.floor(u * THEMES.length) : Math.floor(u * PALETTES.length)
+/**
+ * A seed's theme: half of all cloths a game's, half one of the others, then a theme of that half and one of its dye
+ * sets, each from its own randomness, so a new dye set only changes its own theme's cloths.
+ */
+export function themeOf(seed: number): Theme {
+  const half = THEMES.filter(t => t.game === hash(seed, 43, 0) < 0.5)
+  return half[Math.floor(hash(seed, 44, 0) * half.length)]!
 }
 
-/** A seed's theme, if its dye set is one. */
-export function themeOf(seed: number): (typeof THEMES)[number] | undefined {
-  return THEMES[paletteIndexOf(seed) - DYES.length]
+/** Which dye set a seed's cloth takes: one of its theme's. */
+export function paletteIndexOf(seed: number): number {
+  const dyes = themeOf(seed).dyes
+  return PALETTES.indexOf(dyes[Math.floor(hash(seed, 40, 0) * dyes.length)]!)
 }
 
 /**
@@ -772,15 +803,12 @@ export function styleOf(seed: number): { weave: 'plain' | 'twill' | 'basket'; sc
 }
 
 /**
- * The figure of a band: a seeded pick, with the sizes and thicknesses drawn too. A themed cloth opens with its first
- * figure, its signature, and picks from its own figures three bands in four after that.
+ * The figure of a band: a seeded pick from its theme's figures only, with the sizes and thicknesses drawn too. The
+ * cloth opens with the theme's first figure, its signature.
  */
 export function motifOf(seed: number, band: number): Motif {
-  const r = (k: number): number => hash(seed, 50 + k, band)
-  const own = themeOf(seed)?.motifs
-  if (own && band === 1) return own[0]!
-  const pool = own && r(4) < 0.75 ? own : MOTIF_NAMES
-  return pool[Math.floor(r(0) * pool.length)]!
+  const own = themeOf(seed).motifs
+  return band === 1 ? own[0]! : own[Math.floor(hash(seed, 50, band) * own.length)]!
 }
 
 function figureOf(seed: number, band: number): Grid {
