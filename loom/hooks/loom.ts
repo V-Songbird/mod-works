@@ -241,15 +241,18 @@ const view = picture(p => {
 
   // The loose weft: thread k of this turn lies at `centre`, and has run `reach` of the way across.
   // Every thread keeps a whole row's thickness, so its figure reads as a row of cloth: squeezing a long turn into a
-  // narrow skein cut its figures into dashes. A long turn lies a little closer, never thinner, and the beat packs them
-  // to the cloth's own pitch, edge to edge, as the rows they are about to become.
-  const spacing = ROW * mix(mix(1.6, 1.1, clamp((v.loose - 8) * 0.125, 0, 1)), 1, v.beat)
+  // narrow skein cut its figures into dashes. A long turn lies edge to edge, as the beat packs any turn, as the rows
+  // they are about to become: a long turn's threads lying apart striped most of the cloth with the window's pale ground
+  // (owner's screenshot, 2026-11-26).
+  const long = clamp((v.loose - 8) * 0.125, 0, 1)
+  const packed = max(v.beat, long)
+  const spacing = ROW * mix(mix(1.6, 1, long), 1, v.beat)
   const below = down - v.fell
   const k = floor(below / spacing)
   const reach = clamp(v.loose - k, 0, 1)
   const wave = busy * 0.0016 * sin(x * 23 + k * 1.7 + time * 2.2)
   const d = abs(below - (k + 0.5) * spacing - wave)
-  const line = clamp((ROW * mix(0.45, 0.52, v.beat) - d) * (5 / ROW), 0, 1) * step(0, below) * step(x, reach)
+  const line = clamp((ROW * mix(0.45, 0.7, packed) - d) * (5 / ROW), 0, 1) * step(0, below) * step(x, reach)
 
   // The shuttle: a lit head on the thread still running across, gone once it arrives or the reed beats.
   const run = fract(v.loose)
@@ -269,7 +272,7 @@ const view = picture(p => {
   const u = tile(x)
   const yarn = vec2((floor(u * ENDS) + 0.5) * (1 / ENDS), 1 - (v.fell + v.lift + v.shift + 0.012))
   const ink = scene.sample(mix(yarn, vec2(u, 1 - row), hasCloth)).rgb
-  const alpha = line * mix(0.85, 1, v.beat)
+  const alpha = line * mix(0.85, 1, packed)
   return vec4(min(mix(mix(base * fibre, ink, alpha), vec3(1), sheen + shuttle), vec3(1)), 1)
 })
 

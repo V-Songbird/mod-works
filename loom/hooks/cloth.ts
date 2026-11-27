@@ -112,12 +112,13 @@ export function layout(w: Woven): Layout {
 
 /**
  * Where the shader shows the woven cloth while `loose` threads lie under the fell, in viewBox units. The loose
- * threads lie apart as `loom.ts` spaces them (packed to one row each on the beat), and the woven cloth with them stays
- * centred: it is shown `shift` higher than the Svg draws it. Past `MAX_ROWS` the oldest `lift` rows run up out of sight.
+ * threads lie apart as `loom.ts` spaces them (packed to one row each on the beat or in a long turn), and the woven
+ * cloth with them stays centred: it is shown `shift` higher than the Svg draws it. Past `MAX_ROWS` the oldest `lift`
+ * rows run up out of sight.
  */
 export function placeOf(l: Layout, loose: number, beat = 0): { lift: number; shift: number; top: number; fell: number } {
   const n = HEADING + l.threads.length
-  const spacing = beat ? 1 : 1.6 - 0.5 * Math.min(Math.max((loose - 8) / 8, 0), 1)
+  const spacing = beat ? 1 : 1.6 - 0.6 * Math.min(Math.max((loose - 8) / 8, 0), 1)
   const reach = Math.ceil(loose * spacing)
   const lift = Math.max(0, Math.min(n, n + reach - MAX_ROWS))
   const top = Math.max(PAD, (VIEW_H - (n - lift + reach) * PITCH) / 2)
