@@ -268,7 +268,12 @@ const view = picture(p => {
   const row = v.fell - (back + 0.5) * ROW + v.lift + v.shift
   const u = tile(x)
   const yarn = vec2((floor(u * ENDS) + 0.5) * (1 / ENDS), 1 - (v.fell + v.lift + v.shift + 0.012))
-  const ink = scene.sample(mix(yarn, vec2(u, 1 - row), hasCloth)).rgb
+  // The ink is read at four points two units apart, which averages out the cloth's fine weave: read at one point, its
+  // lit grain ran down the whole thread as white dashes (owner's screenshot, 2026-11-26).
+  const spot = mix(yarn, vec2(u, 1 - row), hasCloth)
+  const a = vec2(1 / 1600, 1 / 1000) * hasCloth
+  const b = vec2(1 / 1600, -1 / 1000) * hasCloth
+  const ink = (scene.sample(spot - a).rgb + scene.sample(spot + a).rgb + scene.sample(spot - b).rgb + scene.sample(spot + b).rgb) * 0.25
   return vec4(min(mix(mix(base * fibre, ink, line), vec3(1), sheen + shuttle), vec3(1)), 1)
 })
 
