@@ -335,30 +335,30 @@ const shelf = (name: string, grounds: readonly Ground[], motifs: readonly Motif[
  * so every drawn set still belongs to exactly one theme. A theme's first figure is its signature: its cloth opens with it.
  */
 export const THEMES: readonly Theme[] = [
-  game('The Legend of Zelda: swords and hearts on a green tunic', [{ k0: '#2f6b3a', k1: '#e8c55a', k2: '#f3ead8', k3: '#1c4425' }], ['sword', 'hearts', 'diamonds', 'star']),
-  game('Dark Souls: a last fire on grey stone', [{ k0: '#3a3633', k1: '#e07a2e', k2: '#d9c9a8', k3: '#5e5650' }], ['flame', 'cross', 'hourglass', 'steps']),
-  game('Minecraft: grass over dirt, flecked with stone', [{ k0: '#7a5236', k1: '#7cc24a', k2: '#e0dcd2', k3: '#4f3421' }], ['voxel', 'bricks', 'steps', 'checks']),
-  game('BioShock: brass sunbursts on deep teal', [{ k0: '#123c44', k1: '#d4a94a', k2: '#e9dcc0', k3: '#2a6a6e' }], ['sunburst', 'fret', 'chevrons', 'fan']),
-  game('Banjo-Kazooie: gold puzzle pieces, honeycomb and feathers on blue', [{ k0: '#2c3f8f', k1: '#e9b23c', k2: '#f3ead8', k3: '#4a5fb0' }], ['puzzle', 'honeycomb', 'feather', 'egg']),
+  game('The Legend of Zelda: swords and hearts on a green tunic', [{ k0: '#2f6b3a', k1: '#e8c55a', k2: '#f3ead8', k3: '#1c4425' }], ['triforce', 'heroShield', 'sword', 'ocarina', 'rupee', 'heartRed']),
+  game('Dark Souls: a last fire on grey stone', [{ k0: '#3a3633', k1: '#e07a2e', k2: '#d9c9a8', k3: '#5e5650' }], ['bonfire', 'estus', 'flame', 'cross']),
+  game('Minecraft: grass over dirt, flecked with stone', [{ k0: '#7a5236', k1: '#7cc24a', k2: '#e0dcd2', k3: '#4f3421' }], ['voxel', 'ore', 'diamondSword', 'bricks']),
+  game('BioShock: brass sunbursts on deep teal', [{ k0: '#123c44', k1: '#d4a94a', k2: '#e9dcc0', k3: '#2a6a6e' }], ['lighthouse', 'plasmid', 'divingHelmet', 'sunburst']),
+  game('Banjo-Kazooie: gold puzzle pieces, honeycomb and feathers on blue', [{ k0: '#2c3f8f', k1: '#e9b23c', k2: '#f3ead8', k3: '#4a5fb0' }], ['puzzle', 'note', 'honeycomb', 'feather', 'egg']),
   game(
     'Super Mario: spotted caps, bricks, clouds and eggs under a night sky or a day one',
     [
       { k0: '#2d3a6e', k1: '#d84a3a', k2: '#f6efe0', k3: '#c9a23a' },
       { k0: '#5c94fc', k1: '#7a4a0c', k2: '#f6efe0', k3: '#c84c0c' },
     ],
-    ['mushroom', 'bricks', 'cloud', 'egg', 'feather', 'star5'],
+    ['qblock', 'superMushroom', 'coin', 'pipe', 'brickWall', 'cloud', 'star5'],
   ),
-  game('Sonic the Hedgehog: gold rings and checks on cobalt', [{ k0: '#1f4fbf', k1: '#f2c230', k2: '#f4f1ea', k3: '#14307a' }], ['rings', 'checks', 'chevrons', 'landscape']),
-  game('Crash Bandicoot: crates in orange and dark wood', [{ k0: '#d4701c', k1: '#3f2412', k2: '#f4e7c8', k3: '#9a4a14' }], ['crate', 'serpent', 'landscape', 'fret']),
-  game('Halo: olive plate, amber glass, a cyan shield', [{ k0: '#4d5a2e', k1: '#e8a93a', k2: '#9fd6e0', k3: '#2f3a1a' }], ['shield', 'rings', 'chevrons', 'hourglass']),
-  game('Metroid: red plate, orange and a green visor', [{ k0: '#8a2a1c', k1: '#f0a030', k2: '#8fe0a8', k3: '#5a1a10' }], ['rings', 'steps', 'hourglass', 'shield']),
-  game('Kirby: stars and hearts on pink', [{ k0: '#f4bccb', k1: '#a8204a', k2: '#2b4fa0', k3: '#e48aa6' }], ['star5', 'hearts', 'birds', 'scallops']),
-  game('Tetris: bright pieces on the night', [{ k0: '#1c1c2a', k1: '#3fc8e0', k2: '#f0d040', k3: '#3a3a5c' }], ['blocks', 'checks', 'steps', 'bricks']),
-  game('Hollow Knight: pale lace on a deep blue cave', [{ k0: '#1e2738', k1: '#e8ecf2', k2: '#7fb0e0', k3: '#34415c' }], ['laceDiamond', 'scallops', 'serpent', 'fan']),
-  game('Portal: blue and orange on lab white', [{ k0: '#e6e8ea', k1: '#1f6fd6', k2: '#c9620a', k3: '#b4bac0' }], ['rings', 'steps', 'checks', 'chevrons']),
-  game('Castlevania: crimson crosses on violet stone', [{ k0: '#2a1a2e', k1: '#d04545', k2: '#d8c8a0', k3: '#4a2f50' }], ['cross', 'fret', 'flame', 'laceDiamond']),
-  game('Pac-Man: yellow pellets in a blue maze on black', [{ k0: '#0e0e1e', k1: '#f2d23a', k2: '#3a5ae8', k3: '#2a2a52' }], ['rings', 'fret', 'steps', 'chevrons']),
-  shelf('textile tradition: brocade lozenges, frets and stars', ['indigo', 'black', 'cochineal', 'pomegranate'], ['diamonds', 'star', 'fret', 'steps', 'triangles', 'cross', 'hourglass', 'chevrons', 'serpent'], DYES),
+  game('Sonic the Hedgehog: gold rings and checks on cobalt', [{ k0: '#1f4fbf', k1: '#f2c230', k2: '#f4f1ea', k3: '#14307a' }], ['goldRing', 'emerald', 'hillChecks', 'chevrons']),
+  game('Crash Bandicoot: crates in orange and dark wood', [{ k0: '#d4701c', k1: '#3f2412', k2: '#f4e7c8', k3: '#9a4a14' }], ['crate', 'wumpa', 'tnt', 'serpent']),
+  game('Halo: olive plate, amber glass, a cyan shield', [{ k0: '#4d5a2e', k1: '#e8a93a', k2: '#9fd6e0', k3: '#2f3a1a' }], ['energySword', 'plasmaGrenade', 'haloRing', 'shield']),
+  game('Metroid: red plate, orange and a green visor', [{ k0: '#8a2a1c', k1: '#f0a030', k2: '#8fe0a8', k3: '#5a1a10' }], ['missile', 'etank', 'morphBall', 'steps']),
+  game('Kirby: stars and hearts on pink', [{ k0: '#f4bccb', k1: '#a8204a', k2: '#2b4fa0', k3: '#e48aa6' }], ['star5', 'tomato', 'hearts', 'scallops']),
+  game('Tetris: bright pieces on the night', [{ k0: '#1c1c2a', k1: '#3fc8e0', k2: '#f0d040', k3: '#3a3a5c' }], ['tetrominoes', 'blocks', 'checks', 'bricks']),
+  game('Hollow Knight: pale lace on a deep blue cave', [{ k0: '#1e2738', k1: '#e8ecf2', k2: '#7fb0e0', k3: '#34415c' }], ['geo', 'lantern', 'soulVessel', 'paleOre']),
+  game('Portal: blue and orange on lab white', [{ k0: '#e6e8ea', k1: '#1f6fd6', k2: '#c9620a', k3: '#b4bac0' }], ['portals', 'cube', 'checks', 'rings']),
+  game('Castlevania: crimson crosses on violet stone', [{ k0: '#2a1a2e', k1: '#d04545', k2: '#d8c8a0', k3: '#4a2f50' }], ['bat', 'candle', 'cross', 'laceDiamond']),
+  game('Pac-Man: yellow pellets in a blue maze on black', [{ k0: '#0e0e1e', k1: '#f2d23a', k2: '#3a5ae8', k3: '#2a2a52' }], ['pellets', 'cherry', 'fret', 'rings']),
+  shelf('textile tradition: brocade lozenges, frets and stars', ['indigo', 'black', 'cochineal', 'pomegranate'], ['diamonds', 'star', 'fret', 'steps', 'triangles', 'cross', 'hourglass', 'chevrons', 'serpent', 'hearts'], DYES),
   shelf('lace: tulle, bobbinet and fans', ['cotton', 'grey', 'rose'], ['tulle', 'bobbinet', 'fan', 'laceDiamond', 'scallops', 'hemstitch'], [
     tune({ k0: '#f1ebdf', k1: '#7a5c48', k2: '#a8384c', k3: '#c8b99c' }),
   ]),
@@ -399,20 +399,27 @@ export function dyesOf(seed: number): { light: Dyes; dark: Dyes } {
 
 /**
  * A figure on the design's grid of cells: 0 bare, 1 the figure's dye, 2 the accent, 3 an open hole of lace, where the
- * weft is drawn out and the window shows through between the warp ends.
+ * weft is drawn out and the window shows through between the warp ends; or a hex, a pixel of a game's figure woven in
+ * its own color in light and dark alike.
  */
-type Cell = 0 | 1 | 2 | 3
+type Cell = 0 | 1 | 2 | 3 | string
 /** `tile`: the figure is an all-over ground, a net or a wall, woven edge to edge with no gap between repeats. */
 type Grid = { w: number; h: number; at: (x: number, y: number) => Cell; tile?: boolean }
 
-const bitmap = (rows: readonly string[], mirror = false): Grid => ({
+/** A figure from rows of letters: `#` the figure's dye, `o` the accent, `+` a hole, any letter in `pal` its own color. */
+const bitmap = (rows: readonly string[], mirror = false, pal: Readonly<Record<string, string>> = {}): Grid => ({
   w: rows[0]!.length,
   h: rows.length,
   at: (x, y) => {
-    const c = rows[y]![mirror ? rows[0]!.length - 1 - x : x]
-    return c === '#' ? 1 : c === 'o' ? 2 : c === '+' ? 3 : 0
+    const c = rows[y]![mirror ? rows[0]!.length - 1 - x : x]!
+    return pal[c] ?? (c === '#' ? 1 : c === 'o' ? 2 : c === '+' ? 3 : 0)
   },
 })
+/** A dyed figure woven in colors of its own instead: its figure dye, its accent or both. */
+const paint = (g: Grid, dyes: { 1?: string; 2?: string }): Grid => ({ ...g, at: (x, y) => {
+  const c = g.at(x, y)
+  return (c === 1 || c === 2 ? dyes[c] : undefined) ?? c
+} })
 
 const DUCK = [
   '......###...',
@@ -619,6 +626,52 @@ const HEART = ['.##.##.', '#o#####', '#######', '.#####.', '..###..', '...#...']
 const FLAME = ['...#...', '...##..', '..###..', '.##o##.', '.#ooo#.', '##ooo##', '##ooo##', '.#ooo#.', '..###..']
 const STAR5 = ['....#....', '....#....', '...###...', '#########', '.###o###.', '..#####..', '..##.##..', '.##...##.', '##.....##']
 
+// A game's own items and symbols as pixel art, each in its own colors (owner, 2026-11-26): drawn here from scratch,
+// never a character, a logo or a sprite taken from the game. `k` is a dark outline.
+const K = '#1c1a22'
+const GOLD = { y: '#f2c230', l: '#fff1a8', d: '#a8700c' }
+const TRIFORCE = ['.......y.......', '......yly......', '.....ylyyy.....', '....yyyyyyd....', '...y.......y...', '..yly.....yly..', '.ylyyy...ylyyy.', 'yyyyyyd.yyyyyyd']
+const OCARINA = ['....bbbbbb....', '..bbllbbbbbb..', '.bllbbbbbbbbbb', 'bbbhbbhbbhbbbb', 'bbbbbbbbbbbbbb', '.bbbbbbbbbbbb.', '...bbbbbbbb...']
+const HERO_SHIELD = ['sssssssssss', 'sbbbbbbbbbs', 'sbbbbybbbbs', 'sbbbyyybbbs', 'sbbbbbbbbbs', 'srrrrrrrrrs', 'sbbbbbbbbbs', 'sbbbbbbbbbs', '.sbbbbbbbs.', '.sbbbbbbbs.', '..sbbbbbs..', '...sbbbs...', '....sss....']
+const GEM = ['...l...', '..llg..', '.llggg.', '.lgggd.', '.lgggd.', '.lgggd.', '.lgggd.', '.ggggd.', '..ggd..', '...d...']
+const QBLOCK = ['kkkkkkkkkk', 'kdyyyyyydk', 'kyywwwwyyk', 'kywwyywwyk', 'kyyyyywwyk', 'kyyyywwyyk', 'kyyyywwyyk', 'kyyyyyyyyk', 'kdyywwyydk', 'kkkkkkkkkk']
+const COIN = ['..yy..', '.ylyy.', 'ylyyyd', 'ylyyyd', 'ylyyyd', 'ylyyyd', 'ylyyyd', '.yyyd.', '..dd..']
+const PIPE = ['kkkkkkkkkkkk', 'klllggggggdk', 'klllggggggdk', 'kkkkkkkkkkkk', '.kllgggggdk.', '.kllgggggdk.', '.kllgggggdk.', '.kllgggggdk.', '.kllgggggdk.', '.kllgggggdk.']
+const RING = ['..yyyy..', '.ll..yy.', 'yl....yd', 'yl....yd', 'yl....yd', 'yl....yd', '.yy..dd.', '..dddd..']
+const ORE = ['sslssdss', 'sccsssls', 'scclsdss', 'ssssccss', 'dslsccls', 'ssssssds', 'slccssss', 'ssccsdls']
+const TETROMINOES = [['cccc', '....'], ['yy', 'yy'], ['ppp', '.p.'], ['.gg', 'gg.'], ['rr.', '.rr'], ['b..', 'bbb'], ['..o', 'ooo']]
+const PELLETS = ['..........ppp...', '.........ppppp..', '.pp..pp..ppppp..', '.........ppppp..', '..........ppp...']
+const CHERRY = ['.......gg...', '......g.g...', '.....g...g..', '....g.....g.', '..rrr...rrr.', '.rwrrr.rwrrr', '.rrrrr.rrrrr', '.rrrrr.rrrrr', '..rrr...rrr.']
+const PORTALS = ['..bbb.....ooo..', '.bblbb...ooqoo.', 'bblllbb.ooqqqoo', 'blllllb.oqqqqqo', 'blllllb.oqqqqqo', 'blllllb.oqqqqqo', 'blllllb.oqqqqqo', 'bblllbb.ooqqqoo', '.bblbb...ooqoo.', '..bbb.....ooo..']
+const CUBE = ['dddddddddd', 'dggggggggd', 'dggpgpgggd', 'dgpppppggd', 'dggpppgggd', 'dgggpggggd', 'dggggggggd', 'dddddddddd']
+const HALO_RING = ['.....llllll.....', '..lll......lll..', '.l............l.', 'p..............p', '.pp..........pp.', '..pppp....pppp..', '.....pppppp.....']
+const ENERGY_SWORD = ['c.......c', 'cl.....lc', '.cl...lc.', '.cl...lc.', '..cl.lc..', '..cl.lc..', '...clc...', '...clc...', '..ggggg..', '...ggg...', '...ggg...', '...ggg...', '..ggggg..']
+const GRENADE = ['...bbb...', '.bbbbbbb.', '.bllbbbb.', 'bblwlbbbb', 'bbllbbbbb', 'bbbbbbbbb', '.bbbbbbd.', '.bbbbbdd.', '...ddd...']
+const MISSILE = ['...r...', '..rrr..', '..rrr..', '..www..', '..wgw..', '..www..', '..wgw..', '..www..', '..www..', '.gwwwg.', 'ggwwwgg', 'gg.o.gg', '...o...']
+const ETANK = ['kkkkkkkkk', 'kyookyook', 'koookoook', 'koookoook', 'kkkkkkkkk', 'kyookyook', 'koookoook', 'koookoook', 'kkkkkkkkk']
+const MORPH_BALL = ['...ooo...', '.ooyyyoo.', '.oyyllyo.', 'odddddddo', 'oyylwlyyo', 'odddddddo', '.oyyyyyo.', '.ooyyyoo.', '...ooo...']
+const LIGHTHOUSE = ['....y....', '...yyy...', '..kkkkk..', '..kyyyk..', '..kkkkk..', '...www...', '...rrr...', '...www...', '..rrrrr..', '..wwwww..', '..rrrrr..', '.wwwwwww.', 'kkkkkkkkk']
+const PLASMID = ['..bbb..', '..bbb..', '...g...', '..ggg..', '.grrrg.', '.grrrg.', 'grrlrrg', 'grlrrrg', 'grrrrrg', 'grrrrrg', '.grrrg.', '..ggg..']
+const DIVING_HELMET = ['...yyyyy...', '..yyyyyyy..', '.yyydddyyy.', 'yydcccccdyy', 'dcdcccccdcd', 'dcdcccccdcd', 'yydcccccdyy', '.yydddddyy.', '.yyyyyyyyy.', 'ddddddddddd', 'yyyyyyyyyyy']
+const GEO = ['...www...', '.wwgggww.', '.wgwwwgw.', 'wgwgggwgw', 'wgwgwgwgw', 'wgwgggwgw', '.wgwwwgw.', '.wwgggww.', '...www...']
+const LANTERN = ['...d...', '..ddd..', '.ddddd.', 'dcccccd', 'dclcccd', 'dcllccd', 'dcclccd', 'dcccccd', '.ddddd.', '..ddd..', '...d...']
+const SOUL_VESSEL = ['...ddd...', '.ddwwwdd.', '.dwwllwd.', 'dwwlllwwd', 'dwwwlwwwd', 'dwwwwwwwd', '.dwwwwwd.', '.ddwwwdd.', '...ddd...']
+const TOMATO = ['....g....', '..ggggg..', '.rrrgrrr.', 'rwwrrrrrr', 'rwrrrrrrr', 'rrrrrrrrr', 'rrrrrrrrr', '.rrrrrrr.', '...rrr...']
+const BONFIRE = ['....s....', '....s....', '..sssss..', '...oso...', '..oosoo..', '.ooysyoo.', '.oyysyyo.', 'ooyysyyoo', '.aaasaaa.', 'aaaaaaaaa']
+const ESTUS = ['..ggg..', '...g...', '...g...', '..ggg..', '.gooog.', 'gooyoog', 'goyyoog', 'gooooog', '.gooog.', '..ggg..']
+const BAT = ['.....b.b.....', 'b...bbbbb...b', 'bb.bbrbrbb.bb', 'bbbbbbbbbbbbb', '.bbb.bbb.bbb.', '..b...b...b..']
+const CANDLE = ['..o..', '.oyo.', '..o..', '.www.', '.www.', '.www.', '.www.', 'yyyyy', '..y..', '.yyy.']
+const WUMPA = ['....gg..', '...g....', '.rrrrrr.', 'ryyrrrrr', 'ryrrrrrr', 'rrrrrrrr', 'rrrrrrrr', '.rrrrrr.']
+const TNT = ['ddddddddd', 'drrrrrrrd', 'drrrrrrrd', 'dwwwwwwwd', 'dwrwrwrwd', 'dwwwwwwwd', 'drrrrrrrd', 'drrrrrrrd', 'ddddddddd']
+const NOTE = ['...yyy.', '...y.yy', '...y..y', '...y...', '...y...', '...y...', '.yyy...', 'yyyy...', 'yyyy...', '.yy....']
+
+/** The seven falling pieces in their own colors, each square two cells. */
+function tetrominoes(): Grid {
+  const pal = { c: '#3fc8e0', y: '#f0d040', p: '#a050d0', g: '#50c050', r: '#e04040', b: '#3060d8', o: '#f09030' }
+  const row = (k: number): string => TETROMINOES.map(p => p[k]!).join('.')
+  return scaled(bitmap([row(0), row(1)], false, pal), 2)
+}
+
 /** A block of earth: a grass top dripping over dirt flecked with stone, every fleck from the seed. Blocks sit edge to edge. */
 function voxel(seed: number, band: number): Grid {
   return {
@@ -756,15 +809,15 @@ const MOTIFS = {
   hourglass: r => hourglass(3 + Math.floor(r(1) * 3)),
   serpent: r => serpent(10 + 2 * Math.floor(r(1) * 4)),
   triangles: r => triangles(3 + Math.floor(r(1) * 3)),
-  sword: () => bitmap(SWORD),
-  puzzle: () => bitmap(PUZZLE),
+  sword: () => bitmap(SWORD, false, { '#': '#d4dce6', o: '#5a46b0' }),
+  puzzle: () => bitmap(PUZZLE, false, { '#': GOLD.y, o: GOLD.l }),
   mushroom: () => bitmap(MUSHROOM),
   feather: () => bitmap(FEATHER),
   cloud: () => bitmap(CLOUD),
   egg: () => bitmap(EGG),
   hearts: () => bitmap(HEART),
   flame: () => bitmap(FLAME),
-  star5: () => bitmap(STAR5),
+  star5: () => bitmap(STAR5, false, { '#': '#f8d030', o: '#f08030' }),
   voxel: (_, s, b) => voxel(s, b),
   blocks: (_, s, b) => blocks(s, b),
   sunburst: r => sunburst(5 + Math.floor(r(1) * 3), 1),
@@ -775,8 +828,49 @@ const MOTIFS = {
   bricks: () => bricks(),
   rings: r => rings(3 + Math.floor(r(1) * 2)),
   checks: r => checks(2 + Math.floor(r(1) * 2)),
-  crate: () => crate(),
+  crate: () => paint(crate(), { 1: '#b0682a', 2: '#f0c860' }),
   tulle: () => tulle(),
+  triforce: () => bitmap(TRIFORCE, false, GOLD),
+  ocarina: () => bitmap(OCARINA, false, { b: '#3a6fd0', l: '#9cc0f4', h: '#14204a' }),
+  heroShield: () => bitmap(HERO_SHIELD, false, { s: '#c8ccd4', b: '#2b4fa0', r: '#c8302c', y: GOLD.y }),
+  rupee: () => bitmap(GEM, false, { l: '#a8f0b0', g: '#2fb84a', d: '#167a2c' }),
+  heartRed: () => bitmap(HEART, false, { '#': '#d8282c', o: '#ffffff' }),
+  qblock: () => bitmap(QBLOCK, false, { k: K, y: '#f0a020', d: '#8a4a00', w: '#fff2d0' }),
+  superMushroom: () => bitmap(MUSHROOM, false, { '#': '#d8282c', o: '#fff4e4' }),
+  coin: () => bitmap(COIN, false, GOLD),
+  pipe: () => bitmap(PIPE, false, { k: K, l: '#90e070', g: '#30a030', d: '#106010' }),
+  brickWall: () => paint(bricks(), { 1: '#c84c0c', 2: '#f0b090' }),
+  goldRing: () => bitmap(RING, false, GOLD),
+  emerald: () => bitmap(GEM, false, { l: '#c0f8ff', g: '#40d0e0', d: '#1080a0' }),
+  hillChecks: r => paint(checks(2 + Math.floor(r(1) * 2)), { 1: '#a0522d', 2: '#e08a3a' }),
+  ore: () => bitmap(ORE, false, { s: '#8a8a8a', l: '#a8a8a8', d: '#5a5a5a', c: '#4ae0e0' }),
+  diamondSword: () => bitmap(SWORD, false, { '#': '#4ae0e0', o: '#2a8a8a' }),
+  tetrominoes: () => tetrominoes(),
+  pellets: () => bitmap(PELLETS, false, { p: '#ffb8a0' }),
+  cherry: () => bitmap(CHERRY, false, { g: '#6a9a2a', r: '#e02020', w: '#ffffff' }),
+  portals: () => bitmap(PORTALS, false, { b: '#1f6fd6', l: '#9fd0ff', o: '#e8730a', q: '#ffd0a0' }),
+  cube: () => bitmap(CUBE, false, { d: '#6a7078', g: '#b4bac0', p: '#e8608a' }),
+  haloRing: () => bitmap(HALO_RING, false, { p: '#6a7a8a', l: '#d8e4f0' }),
+  energySword: () => bitmap(ENERGY_SWORD, false, { c: '#40b8ff', l: '#e0f6ff', g: '#5a6470' }),
+  plasmaGrenade: () => bitmap(GRENADE, false, { b: '#3a8cff', l: '#c8e8ff', w: '#ffffff', d: '#1a4aa0' }),
+  missile: () => bitmap(MISSILE, false, { g: '#6a7a40', w: '#f4f4f4', r: '#d82020', o: '#f8a030' }),
+  etank: () => bitmap(ETANK, false, { k: K, o: '#f08020', y: '#ffe060' }),
+  morphBall: () => bitmap(MORPH_BALL, false, { o: '#e86a10', y: '#f8b030', d: '#5a2010', l: '#ffe8a0', w: '#ffffff' }),
+  lighthouse: () => bitmap(LIGHTHOUSE, false, { y: '#ffd860', k: K, w: '#f4f0e0', r: '#c83030' }),
+  plasmid: () => bitmap(PLASMID, false, { b: '#c8963a', g: '#d8f0f0', r: '#d02838', l: '#ff9aa0' }),
+  divingHelmet: () => bitmap(DIVING_HELMET, false, { y: '#c8963a', d: '#5a3a10', c: '#f0c060' }),
+  geo: () => bitmap(GEO, false, { w: '#e8e4d8', g: '#7a7a86' }),
+  lantern: () => bitmap(LANTERN, false, { d: '#3a4050', c: '#bff0ff', l: '#ffffff' }),
+  soulVessel: () => bitmap(SOUL_VESSEL, false, { d: '#3a4050', w: '#e8ecf2', l: '#ffffff' }),
+  paleOre: () => bitmap(ORE, false, { s: '#3a4258', l: '#4a5470', d: '#2a3040', c: '#f0f4ff' }),
+  tomato: () => bitmap(TOMATO, false, { g: '#40a040', r: '#e02838', w: '#ffffff' }),
+  bonfire: () => bitmap(BONFIRE, false, { s: '#c0c0c0', o: '#f07820', y: '#f8c840', a: '#5a5048' }),
+  estus: () => bitmap(ESTUS, false, { g: '#d0c8b0', o: '#f09030', y: '#ffd060' }),
+  bat: () => bitmap(BAT, false, { b: '#b0a0c0', r: '#e02020' }),
+  candle: () => bitmap(CANDLE, false, { o: '#f07820', y: '#e0b040', w: '#f4f0e0' }),
+  wumpa: () => bitmap(WUMPA, false, { g: '#40a040', r: '#e8501a', y: '#f8a030' }),
+  tnt: () => bitmap(TNT, false, { d: '#5a1a10', r: '#c82020', w: '#f4f0e0' }),
+  note: () => bitmap(NOTE, false, { y: '#f8c830' }),
 } satisfies Record<string, (r: (k: number) => number, seed: number, band: number) => Grid>
 
 export type Motif = keyof typeof MOTIFS
@@ -875,6 +969,7 @@ function figurePattern(id: string, grid: Grid, gap: number, x: number, y: number
       while (end < grid.w && grid.at(end, row) === dye) end++
       const at = `x="${col * CELL}" y="${row * CELL}" width="${(end - col) * CELL}" height="${CELL}"`
       if (dye === 3) for (let c = col; c < end; c++) warp += `M${c * CELL + CELL / 2} ${row * CELL}v${CELL}`
+      else if (typeof dye === 'string') rects += `<rect fill="${dye}" ${at}/>`
       else if (dye) rects += `<rect class="k${dye}" ${at}/>`
       else if (sheer) rects += `<rect ${veil} ${at}/>`
       col = end
