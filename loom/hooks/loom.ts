@@ -52,6 +52,8 @@ const WARP_RUN = 0.3
 const ENDS = 400
 /** The conversation's glass runs about this many points wider than the message box on each side. */
 const MARGIN = 14
+/** The Svg's height over its width (`VIEW_H / VIEW_W` in `cloth.ts`): its cells are square only in a window this shape. */
+const SHEET = 0.625
 
 // The threads are cloth, solved as artifex's `core/sim.js` solves a thread or a sheet: particles linked to their
 // neighbours, pinned where the loom holds them, stepped in substeps, slowed by drag, a held press a held particle that
@@ -204,6 +206,17 @@ const view = picture(p => {
   const onCloth = inCloth * (1 - inside)
   // How far this pixel lies out from the frame's edge, in points; negative inside the column.
   const into = mix(cl - x, x - cr, isRight) * size.x
+
+  // The app stretches the Svg to the window, so a window wider than the Svg would widen every cell (owner's screenshot,
+  // 2026-11-26). The picture is read at the Svg's own shape instead: a narrower window shows its middle; a wider one
+  // reads each side from its own edge, so the cloth repeats and the seam lies behind the column, under the glass. Past
+  // twice the Svg's width each side repeats again.
+  const aspect = (size.x / size.y) * SHEET
+  const mid = mix(0.5, 0.5 * (cl + cr), seen)
+  const tile = (u: number): number => {
+    const t = mix(0.5 + (u - 0.5) * aspect, mix(u * aspect, 1 - (1 - u) * aspect, step(mid, u)), step(1, aspect))
+    return mix(t, fract(t), step(1.001, abs(t - 0.5) * 2))
+  }
   // The widths of cloth each side of the column.
   const leftW = max(cl, 0.01)
   const rightW = max(1 - cr, 0.01)
@@ -215,7 +228,7 @@ const view = picture(p => {
   // The picture is read `shift` lower everywhere, as the cloth is shown higher; and from the cloth's top down, `lift`
   // lower again: the oldest rows have run up out of sight.
   const lift = step(top, down) * v.lift + v.shift
-  const drawn = scene.sample(clamp(vec2(x - sway, p.uv.y - lift + stir + swing), vec2(0), vec2(1))).rgb
+  const drawn = scene.sample(vec2(tile(x - sway), clamp(p.uv.y - lift + stir + swing, 0, 1))).rgb
   // The woven border: a band 10 points wide at the edge of each width, bound in the cloth's own colors as a checker of
   // stitches, each 3 points across and a thread tall, every other one a shade darker, between two dark lines. It is
   // even across its width, so the cloth never pales toward the glass.
@@ -268,8 +281,9 @@ const view = picture(p => {
   // threads wear the cloth's own dyes and figures. On an empty loom it reads one bare warp end, an undyed yarn.
   const hasCloth = step(ROW * 0.5, v.fell - top)
   const row = max(v.fell - (k + 0.5) * ROW, top + 0.5 * ROW) + v.lift + v.shift
-  const yarn = vec2((floor(x * ENDS) + 0.5) * (1 / ENDS), 1 - (v.fell + v.lift + v.shift + 0.012))
-  const ink = scene.sample(mix(yarn, vec2(x, 1 - row), hasCloth)).rgb
+  const u = tile(x)
+  const yarn = vec2((floor(u * ENDS) + 0.5) * (1 / ENDS), 1 - (v.fell + v.lift + v.shift + 0.012))
+  const ink = scene.sample(mix(yarn, vec2(u, 1 - row), hasCloth)).rgb
   const alpha = line * mix(0.85, 1, v.beat)
   return vec4(min(mix(mix(base * fibre, ink, alpha), vec3(1), sheen + shuttle), vec3(1)), 1)
 })
