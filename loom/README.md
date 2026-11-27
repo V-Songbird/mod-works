@@ -2,7 +2,7 @@
 
 A backstrap loom behind the conversation in the Claude desktop app. The cloth hangs centred in the window with no wood, and grows up and down alike: its warp runs out above and below it, fading into the window. A turn's loose threads lie just under the cloth. Each tool call Claude makes weaves one more thread.
 
-The cloth frames the conversation: it is woven in two widths, one each side of the chat column, each ending in a selvage. Behind the column the cloth runs on, faint under the conversation's glass. The frame follows the message box as the window or the sidebar changes. Until the app says where the message box is, as in a new conversation before its first message, the cloth shows whole behind the conversation's glass. It also shows whole where the motion does not play (Reduce Motion, `/loom motion off`, a weak GPU).
+The cloth runs the whole width of the window, faint behind the conversation's glass. A press on it beside the chat column makes it ring; the column holds it still, and follows the message box as the window or the sidebar changes.
 
 The app wears the cloth too: its sidebar, panels and text take grays tinted with the cloth's ground, and its accent and code colors take the cloth's brightest dye. Danger, success and warning keep the app's own colors. A dye set the app would refuse keeps the app's own colors.
 

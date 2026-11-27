@@ -7,8 +7,8 @@
 // the theme's figures: ducks, diamonds, step frets, stars, crosses, hourglasses, chevrons, serpents, landscapes,
 // triangles, hearts, flames, blocks, sunbursts, honeycomb, bricks, rings, checks, crates, and openwork lace: eyelet
 // lozenges, scallops, hemstitch, lace fans, tulle and bobbinet). Each
-// tool call weaves one more thread, so the design comes into view row by row as the session works; a long session
-// runs its oldest cloth up out of sight. The Svg is the finished picture of what is woven: it is
+// tool call weaves one more thread, so the design comes into view row by row as the session works, each figure once its
+// band holds all its rows; a long session runs its oldest cloth up out of sight, a figure there going with its first row. The Svg is the finished picture of what is woven: it is
 // what shows under reduced motion, on a weak GPU and wherever the shader does not play.
 
 /** A thread's kind, one letter each: read, edit, execute, agent, MCP, other. */
@@ -46,6 +46,12 @@ const CELL = 4
  */
 export const PAD = 100
 export const MAX_ROWS = Math.floor((VIEW_H - 2 * PAD) / PITCH)
+/**
+ * The heading: rows of the design woven before the first thread, as a loom starts its cloth, so a new session shows a
+ * band of its theme and the shader's loose weft has dyes to mirror. With no heading a new session's weft read one
+ * bare warp end, a single color (owner's screenshot, 2026-11-26). Seven rows hold the design's whole first band.
+ */
+export const HEADING = 7
 /** One warp end every this many units, the cloth's own fine sett. */
 export const WARP_PITCH = 4
 /**
@@ -83,7 +89,10 @@ export function hash(seed: number, part: number, index: number): number {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296
 }
 
-/** The rows the window shows: the newest `MAX_ROWS` threads, each with its turn and its index in the session. */
+/**
+ * The rows the window shows: the heading, then the newest threads, `MAX_ROWS` in all, each thread with its turn and its
+ * index in the session. `top` is the heading's top, and `offset` where it lies in the design.
+ */
 export function layout(w: Woven): Layout {
   const all: { kind: Kind; index: number; turn: number }[] = []
   // Folded turns keep their numbers, so the turns still woven count on from them.
@@ -92,12 +101,13 @@ export function layout(w: Woven): Layout {
     if (ch === '|') turn++
     else if (ch in KINDS) all.push({ kind: ch as Kind, index: all.length + 1, turn })
   }
-  const shown = all.slice(-MAX_ROWS)
+  const shown = all.slice(-(MAX_ROWS - HEADING))
   // Cloth woven before a compaction has run up out of sight too: a fixed stretch of the design per folded turn.
   const wound = (all.length - shown.length) * PITCH + w.folds * 9 * PITCH
-  const top = (VIEW_H - shown.length * PITCH) / 2
-  const threads = shown.map((t, i) => ({ top: top + i * PITCH, bottom: top + (i + 1) * PITCH, ...t }))
-  return { top: top / VIEW_H, fell: (top + shown.length * PITCH) / VIEW_H, row: PITCH / VIEW_H, threads, offset: wound }
+  const rows = HEADING + shown.length
+  const top = (VIEW_H - rows * PITCH) / 2
+  const threads = shown.map((t, i) => ({ top: top + (HEADING + i) * PITCH, bottom: top + (HEADING + i + 1) * PITCH, ...t }))
+  return { top: top / VIEW_H, fell: (top + rows * PITCH) / VIEW_H, row: PITCH / VIEW_H, threads, offset: wound }
 }
 
 /**
@@ -106,7 +116,7 @@ export function layout(w: Woven): Layout {
  * centred: it is shown `shift` higher than the Svg draws it. Past `MAX_ROWS` the oldest `lift` rows run up out of sight.
  */
 export function placeOf(l: Layout, loose: number, beat = 0): { lift: number; shift: number; top: number; fell: number } {
-  const n = l.threads.length
+  const n = HEADING + l.threads.length
   const spacing = beat ? 1 : 1.6 - 0.5 * Math.min(Math.max((loose - 8) / 8, 0), 1)
   const reach = Math.ceil(loose * spacing)
   const lift = Math.max(0, Math.min(n, n + reach - MAX_ROWS))
@@ -877,11 +887,16 @@ export type Motif = keyof typeof MOTIFS
 export const MOTIF_NAMES = Object.keys(MOTIFS) as Motif[]
 /**
  * The lace figures. Lace is see-through (owner, 2026-11-26): its holes are open to the window, and the net between
- * its threads is a sheer veil of the ground dye, not solid cloth.
+ * its threads is a veil of the cloth's mid shade (`k3`), not solid cloth. A veil of the ground dye matched a pale
+ * window, so holes and net read alike, as grey static (render-critic, 2026-11-26).
  */
 export const LACE: ReadonlySet<Motif> = new Set(['laceDiamond', 'scallops', 'hemstitch', 'fan', 'bobbinet', 'tulle'])
-/** How much of the ground dye a lace band's net keeps. */
-const SHEER = 0.3
+/**
+ * How much of the mid shade a lace band's net keeps, and how wide the one warp end crossing each hole is. With these a
+ * hole stands at least 1.3 apart from its net, 1.8 on most dye sets, in light and dark (it was 1.07 to 1.32).
+ */
+const SHEER = 0.8
+const HOLE_WARP = 0.75
 
 /** A figure woven with each of its cells `s` threads wide and tall. */
 const scaled = (grid: Grid, s: number): Grid =>
@@ -956,27 +971,31 @@ function bandsTo(seed: number, end: number): Band[] {
 /**
  * A figure's repeat as an Svg pattern: one rect for each run of cells of a dye in a row. A lace hole is left unpainted,
  * so the window shows through it, crossed by the one warp end of each cell. A `sheer` figure lies on no cloth: its
- * bare cells, and the gap between repeats, are a veil of the ground dye.
+ * bare cells, and the gap between repeats, are a veil of the mid shade. Woven `fine`, a cell is one thread, and holes
+ * a cell apart read as static (render-critic, 2026-11-26), so a fine hole keeps half the veil.
  */
-function figurePattern(id: string, grid: Grid, gap: number, x: number, y: number, sheer: boolean): string {
+function figurePattern(id: string, grid: Grid, gap: number, x: number, y: number, sheer: boolean, fine: boolean): string {
   let rects = ''
   let warp = ''
-  const veil = `class="k0" fill-opacity="${SHEER}"`
+  const veil = `class="k3" fill-opacity="${SHEER}"`
+  const thin = `class="k3" fill-opacity="${SHEER / 2}"`
   for (let row = 0; row < grid.h; row++) {
     for (let col = 0; col < grid.w; ) {
       const dye = grid.at(col, row)
       let end = col + 1
       while (end < grid.w && grid.at(end, row) === dye) end++
       const at = `x="${col * CELL}" y="${row * CELL}" width="${(end - col) * CELL}" height="${CELL}"`
-      if (dye === 3) for (let c = col; c < end; c++) warp += `M${c * CELL + CELL / 2} ${row * CELL}v${CELL}`
-      else if (typeof dye === 'string') rects += `<rect fill="${dye}" ${at}/>`
+      if (dye === 3) {
+        for (let c = col; c < end; c++) warp += `M${c * CELL + CELL / 2} ${row * CELL}v${CELL}`
+        if (fine) rects += `<rect ${thin} ${at}/>`
+      } else if (typeof dye === 'string') rects += `<rect fill="${dye}" ${at}/>`
       else if (dye) rects += `<rect class="k${dye}" ${at}/>`
       else if (sheer) rects += `<rect ${veil} ${at}/>`
       col = end
     }
   }
   if (sheer && gap) rects += `<rect ${veil} x="${grid.w * CELL}" width="${gap * CELL}" height="${grid.h * CELL}"/>`
-  if (warp) rects += `<path class="w" stroke-width="1.5" d="${warp}"/>`
+  if (warp) rects += `<path class="w" stroke-width="${HOLE_WARP}" d="${warp}"/>`
   const w = (grid.w + gap) * CELL
   return `<pattern id="${id}" x="${n(x)}" y="${n(y)}" width="${w}" height="${grid.h * CELL}" patternUnits="userSpaceOnUse">${rects}</pattern>`
 }
@@ -1022,11 +1041,19 @@ export function marksOf(seed: number, w: Woven, loose = 0): Mark[] {
       return b > a ? [at(a), b - a] : undefined
     }
     const bands = bandsTo(seed, to)
+    const fine = styleOf(seed).scale === 1
+    // A figure shows only whole: one the window's top or the fell cuts is woven as plain ground until all its rows are
+    // in. A cut figure read as stumps in about half of all cloths (render-critic, 2026-11-26).
+    const whole = (band: Band): Band['figure'] => {
+      const f = band.figure
+      if (!f || band.top + f.y < from) return undefined
+      return band.top + f.y + f.grid.h * CELL <= to ? f : undefined
+    }
     // The cloth's ground and its fine weave lie everywhere but under a lace figure, which is woven on no cloth.
     const solid = (paint: 'cloth' | 'grain'): void => {
       let y = top
       for (const band of bands) {
-        const f = band.figure
+        const f = whole(band)
         const c = f?.sheer ? clip(band.top + f.y, band.top + f.y + f.grid.h * CELL) : undefined
         if (!c) continue
         if (c[0] > y) marks.push({ y, h: c[0] - y, paint, opacity: 1 })
@@ -1049,9 +1076,9 @@ export function marksOf(seed: number, w: Woven, loose = 0): Mark[] {
       stripes(true)
       if (f) {
         const y0 = band.top + f.y
-        const c = clip(y0, y0 + f.grid.h * CELL)
+        const c = whole(band) && clip(y0, y0 + f.grid.h * CELL)
         const pattern = `f-${i}`
-        if (c) marks.push({ y: c[0], h: c[1], paint: 'figure', opacity: 1, pattern, def: figurePattern(pattern, f.grid, f.gap, -f.shift, at(y0), f.sheer) })
+        if (c) marks.push({ y: c[0], h: c[1], paint: 'figure', opacity: 1, pattern, def: figurePattern(pattern, f.grid, f.gap, -f.shift, at(y0), f.sheer, fine) })
         stripes(false)
       }
     })
@@ -1093,13 +1120,16 @@ const GRAIN = {
     `<pattern id="g-rain" width="4" height="4" patternUnits="userSpaceOnUse">` +
     `<path d="M-1 1L1 -1M0 4L4 0M3 5L5 3" stroke="#fff" stroke-width="1.1" opacity="0.16"/>` +
     `<path d="M-1 3L3 -1M1 5L5 1" stroke="#000" stroke-width="0.6" opacity="0.14"/></pattern>`,
+  // Basket's pairs lie in squares of 4 units, about 4 pixels: thin bars and lines between them merged into a flat grey
+  // mesh, read as a smooth or blurred weave (owner's screenshot, 2026-11-26). So each square is lit or shaded whole, a
+  // checker as crisp as plain's, and its two threads are soft crowns inside it.
   basket:
     `<pattern id="g-rain" width="8" height="8" patternUnits="userSpaceOnUse">` +
-    `<rect x="0.4" y="0.4" width="3.2" height="1.4" rx="0.7" fill="#fff" opacity="0.15"/><rect x="0.4" y="2.2" width="3.2" height="1.4" rx="0.7" fill="#fff" opacity="0.15"/>` +
-    `<rect x="4.4" y="4.4" width="3.2" height="1.4" rx="0.7" fill="#fff" opacity="0.15"/><rect x="4.4" y="6.2" width="3.2" height="1.4" rx="0.7" fill="#fff" opacity="0.15"/>` +
-    `<rect x="4.4" y="0.4" width="1.4" height="3.2" rx="0.7" fill="#fff" opacity="0.15"/><rect x="6.2" y="0.4" width="1.4" height="3.2" rx="0.7" fill="#fff" opacity="0.15"/>` +
-    `<rect x="0.4" y="4.4" width="1.4" height="3.2" rx="0.7" fill="#fff" opacity="0.15"/><rect x="2.2" y="4.4" width="1.4" height="3.2" rx="0.7" fill="#fff" opacity="0.15"/>` +
-    `<path d="M4 0V8M0 4H8" stroke="#000" stroke-width="0.5" opacity="0.16"/></pattern>`,
+    `<path d="M4 0h4v4h-4zM0 4h4v4h-4z" fill="#000" opacity="0.16"/>` +
+    `<ellipse cx="2" cy="1" rx="1.7" ry="0.8" fill="#fff" opacity="0.18"/><ellipse cx="2" cy="3" rx="1.7" ry="0.8" fill="#fff" opacity="0.18"/>` +
+    `<ellipse cx="6" cy="5" rx="1.7" ry="0.8" fill="#fff" opacity="0.18"/><ellipse cx="6" cy="7" rx="1.7" ry="0.8" fill="#fff" opacity="0.18"/>` +
+    `<ellipse cx="5" cy="2" rx="0.8" ry="1.7" fill="#fff" opacity="0.08"/><ellipse cx="7" cy="2" rx="0.8" ry="1.7" fill="#fff" opacity="0.08"/>` +
+    `<ellipse cx="1" cy="6" rx="0.8" ry="1.7" fill="#fff" opacity="0.08"/><ellipse cx="3" cy="6" rx="0.8" ry="1.7" fill="#fff" opacity="0.08"/></pattern>`,
 }
 
 /** The whole scene as Svg markup, under 131,072 characters at its largest. */

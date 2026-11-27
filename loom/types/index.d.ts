@@ -23,6 +23,8 @@ declare module 'claude-code' {
       notes: number
       /** 1 from the session's start until its first turn is woven in: the frame around the conversation opens slowly. */
       intro: 0 | 1
+      /** How many of this turn's threads the shader's still holds, parted as loose: those laid before a window last attached. */
+      held: number
     }
   }
 }

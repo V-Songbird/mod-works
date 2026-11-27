@@ -32,6 +32,18 @@ const lang = atom({ plugin: 'loom', key: 'lang' } as const, 'en' as string)
 const isTerminal = atom({ plugin: 'loom', key: 'isTerminal' } as const, false)
 const notes = atom({ plugin: 'loom', key: 'notes' } as const, 0)
 const intro = atom({ plugin: 'loom', key: 'intro' } as const, 1 as 0 | 1)
+const held = atom({ plugin: 'loom', key: 'held' } as const, 0)
+
+/**
+ * The cloth as the shader's still holds it, and the loose threads the shader draws over it. A window coming back to a
+ * session starts a new shader, and Desktop shows the still alone for a second or more first: a still with the woven
+ * cloth alone showed bare warp there, then the turn's threads all at once (owner's recording, 2026-11-26). So the
+ * threads laid before the window came back are held in the still, parted as loose, and only later ones reach the shader.
+ */
+export function shownOf(l: Loom, kept: number): { woven: Woven; parted: number; loose: number } {
+  const parted = Math.min(kept, l.loose.length)
+  return { woven: { rows: l.rows + l.loose.slice(0, parted), folds: l.folds }, parted, loose: Math.min(l.loose.length - parted, LOOSE_MOST) }
+}
 
 /** What the mod says, by language. English is the complete base. */
 export const EN = {
@@ -161,9 +173,11 @@ async function setTheme($: EngineInterface): Promise<[ThemeResult, boolean]> {
   // glass at 0.45 showed it there as a blurred band, so the glass is thick enough to all but hide it. The panel keeps its
   // own color, so it suits light and dark alike. The app's own colors come from the same dyes, where Desktop paints them.
   const colors = p.colors ? colorsOf(await read($, seed)) : undefined
-  // The glass lets the cloth show through only faintly (owner, 2026-11-26). A loom with no glass, woven only beside the
-  // column, was tried and dropped. Under a theme's glass Desktop 6.28899 draws a reply's links in the text's color.
-  const base: ThemeSetArgs = { backdrop: { scene: SCENE, glass: { blur: 6, opacity: 0.92 } }, ...(colors ? { colors } : {}) }
+  // The glass lets the cloth show through only faintly (owner, 2026-11-26). At 0.92 the column read as flat dark, with no
+  // thread behind it, so it went to 0.8, then to 0.87 for a darker column (owner, 2026-11-26). A loom with no glass,
+  // woven only beside the column, was tried and dropped. Under a theme's glass Desktop 6.28899 draws a reply's links in
+  // the text's color.
+  const base: ThemeSetArgs = { backdrop: { scene: SCENE, glass: { blur: 6, opacity: 0.87 } }, ...(colors ? { colors } : {}) }
   if (p.sound) {
     const withSound: ThemeSetArgs = { ...base, sound: soundFor(tierOf(countOf(l).turns + l.folds)) }
     try {
@@ -199,6 +213,7 @@ async function start($: EngineInterface, surface: string | null): Promise<void> 
   await update($, lang, () => language)
   await update($, isTerminal, () => surface === 'terminal')
   await update($, intro, () => 1 as const)
+  await update($, held, () => 0)
   const saved: unknown = await $.store.get('prefs')
   const p: Prefs = { ...DEFAULT_PREFS, ...(saved && typeof saved === 'object' ? (saved as Partial<Prefs>) : {}) }
   await update($, prefs, () => p)
@@ -251,6 +266,7 @@ async function absorb($: EngineInterface, count: number): Promise<void> {
   await persist($, l)
   // The still changes now, and Desktop starts a new shader for it: that one opens its frame at once.
   await update($, intro, () => 0 as const)
+  await update($, held, () => 0)
   $.ui.invalidate('ui.render')
   const p = await read($, prefs)
   if (p.isOn && p.sound && tierOf(countOf(l).turns + l.folds) !== tierBefore) await setTheme($)
@@ -346,6 +362,10 @@ export const register: Register = on => {
     const r = await next(e)
     try {
       if (e.surface !== 'desktop') return r
+      // The window starts a new shader anyway, so the still can take this turn's threads now at no cost.
+      const { loose } = await read($, loom)
+      await update($, held, () => loose.length)
+      $.ui.invalidate('ui.render')
       const language = await languageOf($, e.surface)
       await update($, lang, () => language)
       if ((await read($, prefs)).isOn) await setTheme($)
@@ -373,6 +393,7 @@ export const register: Register = on => {
     try {
       const l = await update($, loom, (x): Loom => ({ ...fold(x), loose: '', beat: 0 }))
       await persist($, l)
+      await update($, held, () => 0)
       $.ui.invalidate('ui.render')
       await showCount($)
     } catch (err) {
@@ -387,7 +408,7 @@ export const register: Register = on => {
     const ui = $.ui.resolve(e)
     if (!('Svg' in ui)) return next(e)
     // One wait for all four, so the answer comes back as soon as it can.
-    const [l, p, s, S, isIntro] = await Promise.all([read($, loom), read($, prefs), read($, seed), stringsOf($), read($, intro)])
+    const [l, p, s, S, isIntro, kept] = await Promise.all([read($, loom), read($, prefs), read($, seed), stringsOf($), read($, intro), read($, held)])
     if (!p.motion || !('Shader' in ui)) {
       // With no shader the still is the whole view: it draws this turn's threads in the rows they will become, each set
       // apart from the next by bare warp, so they read as loose while the turn runs (a still that showed them woven
@@ -401,14 +422,14 @@ export const register: Register = on => {
     // alone; a still that changed with each tool call kept the loom frozen through a working turn. A turn's threads,
     // and the cloth rolling up to make room for them, reach the running shader as `values`.
     const { Shader } = ui
-    const loose = Math.min(l.loose.length, LOOSE_MOST)
-    const place = placeOf(layout(l), loose, l.beat)
+    const { woven, parted, loose } = shownOf(l, kept)
+    const place = placeOf(layout(woven), loose, l.beat)
     return (
       <Shader
         module="./loom.ts"
         values={{ fell: place.fell / VIEW_H, lift: (place.lift * PITCH) / VIEW_H, shift: place.shift / VIEW_H, loose, beat: l.beat, intro: isIntro }}
       >
-        <ui.Svg source={sceneOf(s, l, S.alt, 0)} alt={S.alt} />
+        <ui.Svg source={sceneOf(s, woven, S.alt, parted)} alt={S.alt} />
       </Shader>
     )
   }).catch(($, e, next) => next(e))
@@ -416,10 +437,11 @@ export const register: Register = on => {
   on('ui.pointer', async ($, e, next) => {
     if (e.scene !== SCENE) return next(e)
     try {
-      const [l, p] = await Promise.all([read($, loom), read($, prefs)])
-      // As the Backdrop hook lays it out: under the shader the woven cloth, lifted to make room for the loose threads.
-      const at = layout(p.motion ? l : { rows: l.rows + l.loose, folds: l.folds })
-      const t = p.motion ? threadAt(at, e.y, Math.min(l.loose.length, LOOSE_MOST), l.beat) : threadAt(at, e.y)
+      const [l, p, kept] = await Promise.all([read($, loom), read($, prefs), read($, held)])
+      // As the Backdrop hook lays it out: under the shader the still's cloth, lifted to make room for the loose threads.
+      const shown = shownOf(l, kept)
+      const at = layout(p.motion ? shown.woven : { rows: l.rows + l.loose, folds: l.folds })
+      const t = p.motion ? threadAt(at, e.y, shown.loose, l.beat) : threadAt(at, e.y)
       if (t) {
         const c = turnOf(at, t.turn)
         await note($, (await stringsOf($)).turn(t.turn, c.count, c.kind, c.isAll))

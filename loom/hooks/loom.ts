@@ -190,36 +190,31 @@ const view = picture(p => {
   const sway = hang * busy * 0.0022 * sin(time * 0.6 - down * 5) + string.r
   const stir = inCloth * busy * 0.0006 * sin(time * 0.9 + x * 5)
 
-  // The cloth frames the conversation: it is woven in two widths, one each side of the column the message box shows,
-  // each in its own even color right to its edge, so no figure lies behind the words. Each width runs right up to the
-  // conversation's glass, so the frame looks woven into the loom; ending it sooner left bare warp, like a frayed edge.
-  // Every part of the loom knows the frame: the rows ring between the window's edge and the frame, the warp stops at
-  // it, and the weft and shuttle skip the column, as on two looms side by side. With no box reported, or one wider
+  // The column the message box shows is the frame the rows ring against, between it and the window's edge. This turn's weft and shuttle run on behind the column, as
+  // the woven cloth does: skipping it split a new session's cloth in two (owner's screenshot, 2026-11-26). With no box reported, or one wider
   // than most of the window (a phone), the cloth is whole and the glass alone covers it.
   const wide = composer.z - composer.x
   const seen = step(0.1, wide) * step(wide, 0.8)
   const margin = MARGIN / size.x
   const cl = composer.x - margin
   const cr = composer.z + margin
-  const isRight = step(0.5 * (cl + cr), x)
   const inside = seen * step(cl, x) * step(x, cr) * string.b
   const onCloth = inCloth * (1 - inside)
-  // How far this pixel lies out from the frame's edge, in points; negative inside the column.
-  const into = mix(cl - x, x - cr, isRight) * size.x
 
   // The app stretches the Svg to the window, so a window wider than the Svg would widen every cell (owner's screenshot,
   // 2026-11-26). The picture is read at the Svg's own shape instead: a narrower window shows its middle; a wider one
   // reads each side from its own edge, so the cloth repeats and the seam lies behind the column, under the glass. Past
   // twice the Svg's width each side repeats again.
+  // Until the shader runs the app shows the Svg stretched, and the shader fades in over it: so the shader starts reading
+  // it stretched too, and slides to square cells over half a second. Starting square moved every figure sideways at once,
+  // and the fade showed both (owner's recording, 2026-11-26).
   const aspect = (size.x / size.y) * SHEET
   const mid = mix(0.5, 0.5 * (cl + cr), seen)
+  const settle = min(time * 2, 1)
   const tile = (u: number): number => {
     const t = mix(0.5 + (u - 0.5) * aspect, mix(u * aspect, 1 - (1 - u) * aspect, step(mid, u)), step(1, aspect))
-    return mix(t, fract(t), step(1.001, abs(t - 0.5) * 2))
+    return mix(u, mix(t, fract(t), step(1.001, abs(t - 0.5) * 2)), settle)
   }
-  // The widths of cloth each side of the column.
-  const leftW = max(cl, 0.01)
-  const rightW = max(1 - cr, 0.01)
 
   // The woven cloth is where its sheet's particles have it: pulled, ringing, or still. Held to a few points, so the
   // picture's read stays near its pixel.
@@ -229,17 +224,9 @@ const view = picture(p => {
   // lower again: the oldest rows have run up out of sight.
   const lift = step(top, down) * v.lift + v.shift
   const drawn = scene.sample(vec2(tile(x - sway), clamp(p.uv.y - lift + stir + swing, 0, 1))).rgb
-  // The woven border: a band 10 points wide at the edge of each width, bound in the cloth's own colors as a checker of
-  // stitches, each 3 points across and a thread tall, every other one a shade darker, between two dark lines. It is
-  // even across its width, so the cloth never pales toward the glass.
-  const band = 10
-  const onBorder = inCloth * seen * string.b * step(0, into) * step(into, band)
-  const stitch = 2 * fract(0.5 * (floor(into * 0.33333) + floor(down * (1 / ROW))))
-  const rim = 1 - step(1.5, into) * step(into, band - 1.5)
-  const border = mix(mix(1, 0.62, stitch), 0.38, rim)
-  // The cloth runs on behind the column, as faint through the glass there as before the frame formed: a bare column
-  // read as solid dark once the frame closed (owner's screenshot, 2026-11-26).
-  const base = drawn * mix(1, border, onBorder)
+  // No border is drawn at the glass's edge: the cloth simply runs on under it (owner, 2026-11-26). A bare column read as
+  // solid dark once the frame closed (owner's screenshot, 2026-11-26), so the cloth shows faintly through the glass.
+  const base = drawn
 
   // Fibre: each thread's yarn is a little uneven along its length, in short slubs that follow the weft.
   const strand = floor(p.point.y * 0.5882)
@@ -262,25 +249,23 @@ const view = picture(p => {
   const reach = clamp(v.loose - k, 0, 1)
   const wave = busy * 0.0016 * sin(x * 23 + k * 1.7 + time * 2.2)
   const d = abs(below - (k + 0.5) * spacing - wave)
-  // The column takes no weft: a thread runs across the left width, passes behind the column and runs on across the
-  // right one, so how far it has run is counted over the two widths alone.
-  const woveWidth = mix(1, leftW + rightW, seen)
-  const runAt = mix(x, mix(x, leftW + x - cr, isRight) / woveWidth, seen)
-  const line = clamp((ROW * mix(0.45, 0.52, v.beat) - d) * (5 / ROW), 0, 1) * step(0, below) * step(runAt, reach) * (1 - inside)
+  const line = clamp((ROW * mix(0.45, 0.52, v.beat) - d) * (5 / ROW), 0, 1) * step(0, below) * step(x, reach)
 
-  // The shuttle: a lit head on the thread still running across, gone once it arrives or the reed beats. Framed, it
-  // leaves the left width at the frame and comes out of the right one at the other.
+  // The shuttle: a lit head on the thread still running across, gone once it arrives or the reed beats.
   const run = fract(v.loose)
-  const travelled = run * woveWidth
-  const headX = mix(run, mix(travelled, cr + travelled - leftW, step(leftW, travelled)), seen)
-  const head = vec2(headX * size.x, (1 - (v.fell + (floor(v.loose) + 0.5) * spacing)) * size.y)
+  const head = vec2(run * size.x, (1 - (v.fell + (floor(v.loose) + 0.5) * spacing)) * size.y)
   const glow = max(0, 1 - length(p.point - head) * 0.0714)
-  const shuttle = glow * glow * step(0.02, run) * step(run, 0.97) * (1 - v.beat) * 0.18 * (1 - inside)
+  const shuttle = glow * glow * step(0.02, run) * step(run, 0.97) * (1 - v.beat) * 0.18
 
   // Its ink is the cloth above the fell, mirrored: thread k reads the k-th row up from the woven edge, so a turn's
-  // threads wear the cloth's own dyes and figures. On an empty loom it reads one bare warp end, an undyed yarn.
+  // threads wear the cloth's own dyes and figures. A turn longer than the cloth turns back down it and up again: held at
+  // the top row, every thread past it wore that one row's color. A new session's cloth is its heading (`cloth.ts`); with
+  // no cloth shown at all it reads one bare warp end, an undyed yarn.
   const hasCloth = step(ROW * 0.5, v.fell - top)
-  const row = max(v.fell - (k + 0.5) * ROW, top + 0.5 * ROW) + v.lift + v.shift
+  const span = max(floor((v.fell - top) * (1 / ROW)), 1)
+  const turned = k - 2 * span * floor(k / (2 * span))
+  const back = mix(turned, 2 * span - 1 - turned, step(span, turned))
+  const row = v.fell - (back + 0.5) * ROW + v.lift + v.shift
   const u = tile(x)
   const yarn = vec2((floor(u * ENDS) + 0.5) * (1 / ENDS), 1 - (v.fell + v.lift + v.shift + 0.012))
   const ink = scene.sample(mix(yarn, vec2(u, 1 - row), hasCloth)).rgb
