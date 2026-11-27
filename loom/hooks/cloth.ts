@@ -6,7 +6,7 @@
 // game's its own; the others' from a dyer's shelf); a weave and a figure scale; and a run of bands (thin stripes and
 // the theme's figures: ducks, diamonds, step frets, stars, crosses, hourglasses, chevrons, serpents, landscapes,
 // triangles, hearts, flames, blocks, sunbursts, honeycomb, bricks, rings, checks, crates, and openwork lace: eyelet
-// lozenges, scallops, hemstitch, lace fans, tulle and bobbinet). Each
+// lozenges, scallops, hemstitch, tulle and bobbinet). Each
 // tool call weaves one more thread, so the design comes into view row by row as the session works, each figure once its
 // band holds all its rows; a long session runs its oldest cloth up out of sight, a figure there going with its first row. The Svg is the finished picture of what is woven: it is
 // what shows under reduced motion, on a weak GPU and wherever the shader does not play.
@@ -368,7 +368,7 @@ export const THEMES: readonly Theme[] = [
   game('Castlevania: crimson crosses on violet stone', [{ k0: '#2a1a2e', k1: '#d04545', k2: '#d8c8a0', k3: '#4a2f50' }], ['bat', 'candle', 'cross', 'laceDiamond']),
   game('Pac-Man: yellow pellets in a blue maze on black', [{ k0: '#0e0e1e', k1: '#f2d23a', k2: '#3a5ae8', k3: '#2a2a52' }], ['pellets', 'cherry', 'fret', 'rings']),
   shelf('textile tradition: brocade lozenges, frets and stars', ['indigo', 'black', 'cochineal', 'pomegranate'], ['diamonds', 'star', 'fret', 'steps', 'triangles', 'cross', 'hourglass', 'chevrons', 'serpent', 'hearts'], DYES),
-  shelf('lace: tulle, bobbinet and fans', ['cotton', 'grey', 'rose'], ['tulle', 'bobbinet', 'fan', 'laceDiamond', 'scallops', 'hemstitch'], [
+  shelf('lace: tulle, bobbinet and scallops', ['cotton', 'grey', 'rose'], ['tulle', 'bobbinet', 'laceDiamond', 'scallops', 'hemstitch'], [
     tune({ k0: '#f1ebdf', k1: '#7a5c48', k2: '#a8384c', k3: '#c8b99c' }),
   ]),
   shelf('nature: flowers, mountains, clouds and the sun', ['jade', 'moss', 'marigold'], ['flower', 'landscape', 'cloud', 'sunburst', 'mushroom']),
@@ -718,10 +718,10 @@ function blocks(seed: number, band: number): Grid {
 }
 
 /**
- * A fan of rays under an arch, an accent at its hub. Woven solid it is a deco sunburst; with `ray` 3 its rays are
- * drawn out as lace, a bobbin-lace fan.
+ * A fan of rays under an arch, an accent at its hub: a deco sunburst. Drawn out as lace it read as scattered bars or
+ * a pillar under a dome at every size tried, so lace has no fan (render-critic, 2026-11-26).
  */
-function sunburst(r: number, ray: 1 | 3): Grid {
+function sunburst(r: number): Grid {
   return {
     w: 2 * r + 1,
     h: r + 1,
@@ -732,7 +732,7 @@ function sunburst(r: number, ray: 1 | 3): Grid {
       if (d > r - 0.5) return 1
       if (d < 1.5) return 2
       if (d < r * 0.4) return 0
-      return Math.floor((Math.atan2(dy, dx) * 10) / Math.PI) % 2 === 0 ? ray : 0
+      return Math.floor((Math.atan2(dy, dx) * 10) / Math.PI) % 2 === 0 ? 1 : 0
     },
   }
 }
@@ -838,8 +838,7 @@ const MOTIFS = {
   star5: () => bitmap(STAR5, false, { '#': '#f8d030', o: '#f08030', k: K }),
   voxel: (_, s, b) => voxel(s, b),
   blocks: (_, s, b) => blocks(s, b),
-  sunburst: r => sunburst(5 + Math.floor(r(1) * 3), 1),
-  fan: r => sunburst(5 + Math.floor(r(1) * 3), 3),
+  sunburst: r => sunburst(5 + Math.floor(r(1) * 3)),
   honeycomb: () => hexes(0, 1),
   shield: () => hexes(2, 1),
   bobbinet: () => hexes(3, 1),
@@ -898,7 +897,7 @@ export const MOTIF_NAMES = Object.keys(MOTIFS) as Motif[]
  * its threads is a veil of the cloth's mid shade (`k3`), not solid cloth. A veil of the ground dye matched a pale
  * window, so holes and net read alike, as grey static (render-critic, 2026-11-26).
  */
-export const LACE: ReadonlySet<Motif> = new Set(['laceDiamond', 'scallops', 'hemstitch', 'fan', 'bobbinet', 'tulle'])
+export const LACE: ReadonlySet<Motif> = new Set(['laceDiamond', 'scallops', 'hemstitch', 'bobbinet', 'tulle'])
 /**
  * How much of the mid shade a lace band's net keeps, and how wide the one warp end crossing each hole is. With these a
  * hole stands at least 1.3 apart from its net, 1.8 on most dye sets, in light and dark (it was 1.07 to 1.32).
