@@ -719,12 +719,9 @@ function blocks(seed: number, band: number): Grid {
 
 /**
  * A fan of rays under an arch, an accent at its hub. Woven solid it is a deco sunburst; with `ray` 3 its rays are
- * drawn out as lace, a bobbin-lace fan: three or five open spokes one cell wide, each running unbroken from the hub to
- * the arch. Wedges of a twentieth of a turn were under a cell wide that close to the hub, so the lace fan fell apart
- * into scattered bars (render-critic, 2026-11-26).
+ * drawn out as lace, a bobbin-lace fan.
  */
 function sunburst(r: number, ray: 1 | 3): Grid {
-  const n = r < 6 ? 4 : 6
   return {
     w: 2 * r + 1,
     h: r + 1,
@@ -735,10 +732,7 @@ function sunburst(r: number, ray: 1 | 3): Grid {
       if (d > r - 0.5) return 1
       if (d < 1.5) return 2
       if (d < r * 0.4) return 0
-      if (ray === 1) return Math.floor((Math.atan2(dy, dx) * 10) / Math.PI) % 2 === 0 ? 1 : 0
-      const a = (Math.atan2(dy, dx) * n) / Math.PI
-      const k = Math.min(n - 1, Math.max(1, Math.round(a)))
-      return Math.abs(d * Math.sin(((a - k) * Math.PI) / n)) < 0.55 ? 3 : 0
+      return Math.floor((Math.atan2(dy, dx) * 10) / Math.PI) % 2 === 0 ? ray : 0
     },
   }
 }
@@ -1181,7 +1175,7 @@ export function clothSvg(seed: number, w: Woven, title: string, loose = 0): stri
       case 'figure':
         return `<rect fill="url(#${m.pattern})" ${box(m)}/>`
       case 'grain':
-        return `<rect class="gr" fill="url(#g-rain)" ${box(m)}/>`
+        return `<rect fill="url(#g-rain)" ${box(m)}/>`
       case 'apart':
         // Across the top third of each loose thread's row the cloth is cut away (`m-ask`), and bare warp crosses it.
         return `<rect fill="url(#a-warp)" ${box(m)}/>`
@@ -1202,9 +1196,7 @@ export function clothSvg(seed: number, w: Woven, title: string, loose = 0): stri
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${VIEW_W} ${VIEW_H}" preserveAspectRatio="none" width="${VIEW_W}" height="${VIEW_H}">` +
     `<title>${title}</title>` +
-    // By daylight the grain is woven at half strength: its light and dark crowns, a few pixels apart on a pale stripe,
-    // read as a transparency checker (render-critic, 2026-11-26).
-    `<style>${css(dyes.light)}.gr{opacity:.5}@media (prefers-color-scheme:dark){${css(dyes.dark)}.gr{opacity:1}}</style>` +
+    `<style>${css(dyes.light)}@media (prefers-color-scheme:dark){${css(dyes.dark)}}</style>` +
     `<defs>` +
     marks.map(m => m.def ?? '').join('') +
     GRAIN[styleOf(seed).weave] +
