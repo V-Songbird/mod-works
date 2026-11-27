@@ -1112,18 +1112,19 @@ const n = (v: number): string => (Math.round(v * 10) / 10).toString()
 const n2 = (v: number): string => (Math.round(v * 100) / 100).toString()
 
 /**
- * The fine weave over the cloth, by its style, small enough to read as fabric, not as bricks. Plain: each weft row is
- * one lit crown running the cloth's whole width over a thin shade line, with a short dip where the warp crosses it,
- * offset row by row. Lit and shaded floats of equal size read as an image editor's transparency checker on pale stripes
- * (render-critic, 2026-11-26), so the rows run unbroken and give the grain its direction. Twill: the floats step one
+ * The fine weave over the cloth, by its style, small enough to read as fabric, not as bricks. Plain: warp-faced ribs,
+ * one lit end two units wide on each warp end and a shaded one between, so the grain runs up and down like the warp
+ * above and below the cloth and the warp in the figures' holes. Lit and shaded floats of equal size read as an image
+ * editor's transparency checker (render-critic, 2026-11-26); unbroken weft rows a unit apart read as a smooth screen-door
+ * mesh at 0.945 pixels a unit, and two-unit weft rows read as scanlines (render-critic, 2026-11-27). A tile of 4 keeps
+ * one lit and one shaded end in every pair of ink samples two units apart (`inks` in `loom.ts`). Twill: the floats step one
  * thread a row, so the grain runs in fine diagonals. Basket: pairs of threads cross pairs, so it shows small squares,
  * lying one way and then the other.
  */
 const GRAIN = {
   plain:
     `<pattern id="g-rain" width="4" height="4" patternUnits="userSpaceOnUse">` +
-    `<path d="M0 0.3h4v0.9h-4zM0 2.3h4v0.9h-4z" fill="#fff" opacity="0.16"/>` +
-    `<path d="M0 1.6h4v0.4h-4zM0 3.6h4v0.4h-4zM2.6 0h0.8v2h-0.8zM0.6 2h0.8v2h-0.8z" fill="#000" opacity="0.12"/></pattern>`,
+    `<path d="M1 0h2v4h-2z" fill="#fff" opacity="0.14"/><path d="M3 0h2v4h-2zM-1 0h2v4h-2z" fill="#000" opacity="0.12"/></pattern>`,
   twill:
     `<pattern id="g-rain" width="4" height="4" patternUnits="userSpaceOnUse">` +
     `<path d="M-1 1L1 -1M0 4L4 0M3 5L5 3" stroke="#fff" stroke-width="1.1" opacity="0.16"/>` +
