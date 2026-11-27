@@ -1112,30 +1112,35 @@ const n = (v: number): string => (Math.round(v * 10) / 10).toString()
 const n2 = (v: number): string => (Math.round(v * 100) / 100).toString()
 
 /**
- * The fine weave over the cloth, by its style, small enough to read as fabric, not as bricks. Plain: in each row a
- * raised grain of weft between the warp ends, offset row by row, lit on its crown with a shadow where the warp dips.
- * Twill: the floats step one thread a row, so the grain runs in fine diagonals. Basket: pairs of threads cross pairs,
- * so it shows small squares, lying one way and then the other.
+ * The fine weave over the cloth, by its style, small enough to read as fabric, not as bricks. Plain: each weft row is
+ * one lit crown running the cloth's whole width over a thin shade line, with a short dip where the warp crosses it,
+ * offset row by row. Lit and shaded floats of equal size read as an image editor's transparency checker on pale stripes
+ * (render-critic, 2026-11-26), so the rows run unbroken and give the grain its direction. Twill: the floats step one
+ * thread a row, so the grain runs in fine diagonals. Basket: pairs of threads cross pairs, so it shows small squares,
+ * lying one way and then the other.
  */
 const GRAIN = {
   plain:
     `<pattern id="g-rain" width="4" height="4" patternUnits="userSpaceOnUse">` +
-    `<ellipse cx="1" cy="1" rx="1.5" ry="0.9" fill="#fff" opacity="0.16"/><ellipse cx="3" cy="3" rx="1.5" ry="0.9" fill="#fff" opacity="0.16"/>` +
-    `<ellipse cx="3" cy="1.2" rx="0.6" ry="0.7" fill="#000" opacity="0.14"/><ellipse cx="1" cy="3.2" rx="0.6" ry="0.7" fill="#000" opacity="0.14"/></pattern>`,
+    `<path d="M0 0.3h4v0.9h-4zM0 2.3h4v0.9h-4z" fill="#fff" opacity="0.16"/>` +
+    `<path d="M0 1.6h4v0.4h-4zM0 3.6h4v0.4h-4zM2.6 0h0.8v2h-0.8zM0.6 2h0.8v2h-0.8z" fill="#000" opacity="0.12"/></pattern>`,
   twill:
     `<pattern id="g-rain" width="4" height="4" patternUnits="userSpaceOnUse">` +
     `<path d="M-1 1L1 -1M0 4L4 0M3 5L5 3" stroke="#fff" stroke-width="1.1" opacity="0.16"/>` +
     `<path d="M-1 3L3 -1M1 5L5 1" stroke="#000" stroke-width="0.6" opacity="0.14"/></pattern>`,
   // Basket's pairs lie in squares of 4 units, about 4 pixels: thin bars and lines between them merged into a flat grey
-  // mesh, read as a smooth or blurred weave (owner's screenshot, 2026-11-26). So each square is lit or shaded whole, a
-  // checker as crisp as plain's, and its two threads are soft crowns inside it.
+  // mesh, read as a smooth or blurred weave (owner's screenshot, 2026-11-26). So each square is lit or shaded whole and
+  // its two threads are crowns inside it, split by a dark line along them. Shaded at 0.16 the squares read as a
+  // transparency checker on pale stripes (render-critic, 2026-11-26): the shade is light and the threads carry each
+  // square's direction.
   basket:
     `<pattern id="g-rain" width="8" height="8" patternUnits="userSpaceOnUse">` +
-    `<path d="M4 0h4v4h-4zM0 4h4v4h-4z" fill="#000" opacity="0.16"/>` +
+    `<path d="M4 0h4v4h-4zM0 4h4v4h-4z" fill="#000" opacity="0.07"/>` +
     `<ellipse cx="2" cy="1" rx="1.7" ry="0.8" fill="#fff" opacity="0.18"/><ellipse cx="2" cy="3" rx="1.7" ry="0.8" fill="#fff" opacity="0.18"/>` +
     `<ellipse cx="6" cy="5" rx="1.7" ry="0.8" fill="#fff" opacity="0.18"/><ellipse cx="6" cy="7" rx="1.7" ry="0.8" fill="#fff" opacity="0.18"/>` +
-    `<ellipse cx="5" cy="2" rx="0.8" ry="1.7" fill="#fff" opacity="0.08"/><ellipse cx="7" cy="2" rx="0.8" ry="1.7" fill="#fff" opacity="0.08"/>` +
-    `<ellipse cx="1" cy="6" rx="0.8" ry="1.7" fill="#fff" opacity="0.08"/><ellipse cx="3" cy="6" rx="0.8" ry="1.7" fill="#fff" opacity="0.08"/></pattern>`,
+    `<ellipse cx="5" cy="2" rx="0.8" ry="1.7" fill="#fff" opacity="0.18"/><ellipse cx="7" cy="2" rx="0.8" ry="1.7" fill="#fff" opacity="0.18"/>` +
+    `<ellipse cx="1" cy="6" rx="0.8" ry="1.7" fill="#fff" opacity="0.18"/><ellipse cx="3" cy="6" rx="0.8" ry="1.7" fill="#fff" opacity="0.18"/>` +
+    `<path d="M0 1.7h4v0.6h-4zM4 5.7h4v0.6h-4zM5.7 0h0.6v4h-0.6zM1.7 4h0.6v4h-0.6z" fill="#000" opacity="0.2"/></pattern>`,
 }
 
 /** The whole scene as Svg markup, under 131,072 characters at its largest. */
