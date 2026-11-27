@@ -112,14 +112,12 @@ export function layout(w: Woven): Layout {
 
 /**
  * Where the shader shows the woven cloth while `loose` threads lie under the fell, in viewBox units. The loose
- * threads lie apart as `loom.ts` spaces them (packed to one row each on the beat or in a long turn), and the woven
- * cloth with them stays centred: it is shown `shift` higher than the Svg draws it. Past `MAX_ROWS` the oldest `lift`
- * rows run up out of sight.
+ * threads lie a row each, edge to edge, as `loom.ts` draws them, and the woven cloth with them stays centred: it is
+ * shown `shift` higher than the Svg draws it. Past `MAX_ROWS` the oldest `lift` rows run up out of sight.
  */
-export function placeOf(l: Layout, loose: number, beat = 0): { lift: number; shift: number; top: number; fell: number } {
+export function placeOf(l: Layout, loose: number): { lift: number; shift: number; top: number; fell: number } {
   const n = HEADING + l.threads.length
-  const spacing = beat ? 1 : 1.6 - 0.6 * Math.min(Math.max((loose - 8) / 8, 0), 1)
-  const reach = Math.ceil(loose * spacing)
+  const reach = Math.ceil(loose)
   const lift = Math.max(0, Math.min(n, n + reach - MAX_ROWS))
   const top = Math.max(PAD, (VIEW_H - (n - lift + reach) * PITCH) / 2)
   return { lift, shift: l.top * VIEW_H - top, top, fell: top + (n - lift) * PITCH }
@@ -130,8 +128,8 @@ export function placeOf(l: Layout, loose: number, beat = 0): { lift: number; shi
  * steps of 1/64 of the height, wider than a thread, so the nearest thread within half a step answers, and the note
  * names its turn rather than the thread itself. The cloth is read where `placeOf` shows it for `loose` threads.
  */
-export function threadAt(l: Layout, y: number, loose = 0, beat = 0): Layout['threads'][number] | undefined {
-  const at = placeOf(l, loose, beat)
+export function threadAt(l: Layout, y: number, loose = 0): Layout['threads'][number] | undefined {
+  const at = placeOf(l, loose)
   if (y * VIEW_H < at.top) return undefined
   const u = y * VIEW_H + at.lift * PITCH + at.shift
   let best: Layout['threads'][number] | undefined
@@ -641,7 +639,9 @@ const EGG = ['..ooo..', '.o#ooo.', 'oooo#oo', 'o#ooooo', 'ooo#ooo', 'ooooo#o', '
 
 const HEART = ['.##.##.', '#o#####', '#######', '.#####.', '..###..', '...#...']
 const FLAME = ['...#...', '...##..', '..###..', '.##o##.', '.#ooo#.', '##ooo##', '##ooo##', '.#ooo#.', '..###..']
-const STAR5 = ['....#....', '....#....', '...###...', '#########', '.###o###.', '..#####..', '..##.##..', '.##...##.', '##.....##']
+// The star is rimmed in the dark outline: bare yellow on Kirby's pale pink lost its edge by daylight (render-critic,
+// 2026-11-26).
+const STAR5 = ['.....k.....', '....k#k....', '....k#k....', '.kkk###kkk.', 'k#########k', '.k###o###k.', '..k#####k..', '..k##k##k..', '.k##k.k##k.', 'k##k...k##k', '.kk.....kk.']
 
 // A game's own items and symbols as pixel art, each in its own colors (owner, 2026-11-26): drawn here from scratch,
 // never a character, a logo or a sprite taken from the game. `k` is a dark outline.
@@ -719,9 +719,12 @@ function blocks(seed: number, band: number): Grid {
 
 /**
  * A fan of rays under an arch, an accent at its hub. Woven solid it is a deco sunburst; with `ray` 3 its rays are
- * drawn out as lace, a bobbin-lace fan.
+ * drawn out as lace, a bobbin-lace fan: three or five open spokes one cell wide, each running unbroken from the hub to
+ * the arch. Wedges of a twentieth of a turn were under a cell wide that close to the hub, so the lace fan fell apart
+ * into scattered bars (render-critic, 2026-11-26).
  */
 function sunburst(r: number, ray: 1 | 3): Grid {
+  const n = r < 6 ? 4 : 6
   return {
     w: 2 * r + 1,
     h: r + 1,
@@ -732,7 +735,10 @@ function sunburst(r: number, ray: 1 | 3): Grid {
       if (d > r - 0.5) return 1
       if (d < 1.5) return 2
       if (d < r * 0.4) return 0
-      return Math.floor((Math.atan2(dy, dx) * 10) / Math.PI) % 2 === 0 ? ray : 0
+      if (ray === 1) return Math.floor((Math.atan2(dy, dx) * 10) / Math.PI) % 2 === 0 ? 1 : 0
+      const a = (Math.atan2(dy, dx) * n) / Math.PI
+      const k = Math.min(n - 1, Math.max(1, Math.round(a)))
+      return Math.abs(d * Math.sin(((a - k) * Math.PI) / n)) < 0.55 ? 3 : 0
     },
   }
 }
@@ -835,7 +841,7 @@ const MOTIFS = {
   egg: () => bitmap(EGG),
   hearts: () => bitmap(HEART),
   flame: () => bitmap(FLAME),
-  star5: () => bitmap(STAR5, false, { '#': '#f8d030', o: '#f08030' }),
+  star5: () => bitmap(STAR5, false, { '#': '#f8d030', o: '#f08030', k: K }),
   voxel: (_, s, b) => voxel(s, b),
   blocks: (_, s, b) => blocks(s, b),
   sunburst: r => sunburst(5 + Math.floor(r(1) * 3), 1),
@@ -1175,7 +1181,7 @@ export function clothSvg(seed: number, w: Woven, title: string, loose = 0): stri
       case 'figure':
         return `<rect fill="url(#${m.pattern})" ${box(m)}/>`
       case 'grain':
-        return `<rect fill="url(#g-rain)" ${box(m)}/>`
+        return `<rect class="gr" fill="url(#g-rain)" ${box(m)}/>`
       case 'apart':
         // Across the top third of each loose thread's row the cloth is cut away (`m-ask`), and bare warp crosses it.
         return `<rect fill="url(#a-warp)" ${box(m)}/>`
@@ -1196,7 +1202,9 @@ export function clothSvg(seed: number, w: Woven, title: string, loose = 0): stri
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${VIEW_W} ${VIEW_H}" preserveAspectRatio="none" width="${VIEW_W}" height="${VIEW_H}">` +
     `<title>${title}</title>` +
-    `<style>${css(dyes.light)}@media (prefers-color-scheme:dark){${css(dyes.dark)}}</style>` +
+    // By daylight the grain is woven at half strength: its light and dark crowns, a few pixels apart on a pale stripe,
+    // read as a transparency checker (render-critic, 2026-11-26).
+    `<style>${css(dyes.light)}.gr{opacity:.5}@media (prefers-color-scheme:dark){${css(dyes.dark)}.gr{opacity:1}}</style>` +
     `<defs>` +
     marks.map(m => m.def ?? '').join('') +
     GRAIN[styleOf(seed).weave] +

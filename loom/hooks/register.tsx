@@ -423,7 +423,7 @@ export const register: Register = on => {
     // and the cloth rolling up to make room for them, reach the running shader as `values`.
     const { Shader } = ui
     const { woven, parted, loose } = shownOf(l, kept)
-    const place = placeOf(layout(woven), loose, l.beat)
+    const place = placeOf(layout(woven), loose)
     return (
       <Shader
         module="./loom.ts"
@@ -441,7 +441,7 @@ export const register: Register = on => {
       // As the Backdrop hook lays it out: under the shader the still's cloth, lifted to make room for the loose threads.
       const shown = shownOf(l, kept)
       const at = layout(p.motion ? shown.woven : { rows: l.rows + l.loose, folds: l.folds })
-      const t = p.motion ? threadAt(at, e.y, shown.loose, l.beat) : threadAt(at, e.y)
+      const t = p.motion ? threadAt(at, e.y, shown.loose) : threadAt(at, e.y)
       if (t) {
         const c = turnOf(at, t.turn)
         await note($, (await stringsOf($)).turn(t.turn, c.count, c.kind, c.isAll))

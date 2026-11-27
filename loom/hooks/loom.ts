@@ -9,7 +9,7 @@
 //   press dragged sideways plucks each one it crosses, each at the height the pointer touches; they swing back under
 //   three swings a second.
 // - This turn's loose weft runs in below the fell, one thread per tool call, with a lit shuttle at the head of the
-//   thread still running; the beat packs them in when the turn ends. A loose thread wears the dyes of the cloth just
+//   thread still running, edge to edge; the beat stills them when the turn ends. A loose thread wears the dyes of the cloth just
 //   above the fell, mirrored, until the turn's rows are woven into the picture.
 // - While a turn runs, the warp sways, the loose threads flutter and a slow sheen crosses the cloth.
 //
@@ -239,24 +239,21 @@ const view = picture(p => {
   const crest = max(0, sin(x * 3 - time * 0.35 + down * 2) - 0.75) * 4
   const sheen = onCloth * busy * 0.04 * crest * crest
 
-  // The loose weft: thread k of this turn lies at `centre`, and has run `reach` of the way across.
+  // The loose weft: thread k of this turn lies in row k under the fell, and has run `reach` of the way across.
   // Every thread keeps a whole row's thickness, so its figure reads as a row of cloth: squeezing a long turn into a
-  // narrow skein cut its figures into dashes. A long turn lies edge to edge, as the beat packs any turn, as the rows
-  // they are about to become: a long turn's threads lying apart striped most of the cloth with the window's pale ground
-  // (owner's screenshot, 2026-11-26).
-  const long = clamp((v.loose - 8) * 0.125, 0, 1)
-  const packed = max(v.beat, long)
-  const spacing = ROW * mix(mix(1.6, 1, long), 1, v.beat)
-  const below = down - v.fell
-  const k = floor(below / spacing)
+  // narrow skein cut its figures into dashes. The threads lie edge to edge, the rows they are about to become, and
+  // flutter together as one skein, held still at the fell. Threads lying apart, or each fluttering in its own row,
+  // striped the cloth with the window's pale ground (owner's screenshots, 2026-11-26).
+  const after = down - v.fell
+  const wave = busy * (1 - v.beat) * 0.0016 * sin(x * 23 + time * 2.2) * clamp(after * (1 / (2 * ROW)), 0, 1)
+  const below = after - wave
+  const k = floor(below / ROW)
   const reach = clamp(v.loose - k, 0, 1)
-  const wave = busy * 0.0016 * sin(x * 23 + k * 1.7 + time * 2.2)
-  const d = abs(below - (k + 0.5) * spacing - wave)
-  const line = clamp((ROW * mix(0.45, 0.7, packed) - d) * (5 / ROW), 0, 1) * step(0, below) * step(x, reach)
+  const line = step(0, below) * step(x, reach)
 
   // The shuttle: a lit head on the thread still running across, gone once it arrives or the reed beats.
   const run = fract(v.loose)
-  const head = vec2(run * size.x, (1 - (v.fell + (floor(v.loose) + 0.5) * spacing)) * size.y)
+  const head = vec2(run * size.x, (1 - (v.fell + (floor(v.loose) + 0.5) * ROW)) * size.y)
   const glow = max(0, 1 - length(p.point - head) * 0.0714)
   const shuttle = glow * glow * step(0.02, run) * step(run, 0.97) * (1 - v.beat) * 0.18
 
@@ -272,8 +269,7 @@ const view = picture(p => {
   const u = tile(x)
   const yarn = vec2((floor(u * ENDS) + 0.5) * (1 / ENDS), 1 - (v.fell + v.lift + v.shift + 0.012))
   const ink = scene.sample(mix(yarn, vec2(u, 1 - row), hasCloth)).rgb
-  const alpha = line * mix(0.85, 1, packed)
-  return vec4(min(mix(mix(base * fibre, ink, alpha), vec3(1), sheen + shuttle), vec3(1)), 1)
+  return vec4(min(mix(mix(base * fibre, ink, line), vec3(1), sheen + shuttle), vec3(1)), 1)
 })
 
 // Sixty frames a second, so a pluck answers the pointer in the next frame rather than up to two later. An idle loom
