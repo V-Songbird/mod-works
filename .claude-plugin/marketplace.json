@@ -1,7 +1,7 @@
 {
   "name": "songbird-mods",
   "owner": { "name": "Songbird" },
-  "description": "Songbird's Claude Code mods: usage-ribbon, task-note-keeper, git-pane, loom and decision-guard.",
+  "description": "Songbird's Claude Code mods: usage-ribbon, task-note-keeper, git-pane, agents-pane, loom and decision-guard.",
   "plugins": [
     {
       "name": "usage-ribbon",
@@ -17,6 +17,11 @@
       "name": "git-pane",
       "source": "./git-pane",
       "description": "A side pane with the session's Git repository: the current branch, its changes, the branches and the commit graph; most actions write their instruction into the prompt."
+    },
+    {
+      "name": "agents-pane",
+      "source": "./agents-pane",
+      "description": "A side pane with the subagents, workflows and sessions this session started: their tasks, answers, messages and a graph with replay."
     },
     {
       "name": "loom",

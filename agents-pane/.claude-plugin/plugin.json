@@ -1,0 +1,8 @@
+{
+  "name": "agents-pane",
+  "version": "0.1.0",
+  "description": "A side pane with the subagents, workflow agents and sessions this session started: what each was asked, what it is doing and what it answered, with a graph that replays their messages.",
+  "author": { "name": "Songbird" },
+  "license": "MIT",
+  "types": "./types/index.d.ts"
+}
