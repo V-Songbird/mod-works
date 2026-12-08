@@ -44,9 +44,17 @@ This project started as a copy of [robonuggets/ribbon](https://github.com/robonu
 
 ## Install
 
+In Claude Code (2.1.275 or later):
+
+```text
+/plugin install usage-ribbon --marketplace V-Songbird/mod-works
+```
+
+Or from a terminal:
+
 ```bash
-claude plugin marketplace add <path to this repository>
-claude plugin install usage-ribbon@songbird-mods
+claude plugin marketplace add V-Songbird/mod-works
+claude plugin install usage-ribbon@mod-works
 claude plugin list
-# The list returns usage-ribbon@songbird-mods with Status: ✔ enabled
+# The list returns usage-ribbon@mod-works with Status: ✔ enabled
 ```

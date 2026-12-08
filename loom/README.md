@@ -2,7 +2,7 @@
 
 A backstrap loom behind the conversation in the Claude desktop app. The cloth hangs centred in the window with no wood, and grows up and down alike: its warp runs out above and below it, fading into the window. A turn's loose threads lie just under the cloth. Each tool call Claude makes weaves one more thread.
 
-The cloth runs the whole width of the window, faint behind the conversation's glass. A press on it beside the chat column makes it ring; the column holds it still, and follows the message box as the window or the sidebar changes.
+The cloth runs the whole width of the window, faint behind the conversation's glass. A press on it beside the chat column pulls it taut and lets it snap back; the column holds it still, and follows the message box as the window or the sidebar changes.
 
 The app wears the cloth too: its sidebar, panels and text take grays tinted with the cloth's ground, and its accent and code colors take the cloth's brightest dye. Danger, success and warning keep the app's own colors. A dye set the app would refuse keeps the app's own colors.
 
@@ -54,7 +54,7 @@ The loom moves gently while a turn runs. The warp sways above and below the clot
 It answers your pointer on the bare backdrop at once:
 
 - The threads move like cloth. Each one bends where you touch it and pulls its neighbours along, so a touch ripples out across the loom.
-- On the cloth, a press grabs it and pulls it a little, and letting go lets it ring: the ripple runs out to the rows around it and dies away in about two seconds. Hold the button and drag up or down to carry the cloth along and pluck each stretch you leave.
+- On the cloth, a press grabs it and pulls it a little, and letting go snaps it back like tensioned cloth, still again in about a third of a second. Hold the button and drag up or down to carry the cloth along and pluck each stretch you leave.
 - Over the bare warp, sweep across the threads and they follow, then swing back. Letting go of a press plucks them; hold the button and drag sideways to pluck each one you cross.
 
 All of it runs on the graphics card, with no timers in the mod.
@@ -87,3 +87,20 @@ Nothing else changes. The loom then picks the language from a tag such as `pt-BR
 - A press lands in steps of 1/64 of the window's height, about three threads tall, so a turn of fewer threads may not be pressable.
 - Threads laid by subagents are not woven; the agent's own call is.
 - The cloth was looked at as a picture on its own. How it reads under the app's frosted panels, and how the motion and the sound come across in the app, is not yet checked.
+
+## Install
+
+In Claude Code (2.1.275 or later):
+
+```text
+/plugin install loom --marketplace V-Songbird/mod-works
+```
+
+Or from a terminal:
+
+```bash
+claude plugin marketplace add V-Songbird/mod-works
+claude plugin install loom@mod-works
+claude plugin list
+# The list returns loom@mod-works with Status: ✔ enabled
+```

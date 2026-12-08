@@ -8,9 +8,17 @@ It draws nothing and never calls a model.
 
 ## Install
 
+In Claude Code (2.1.275 or later):
+
+```text
+/plugin install task-note-keeper --marketplace V-Songbird/mod-works
+```
+
+Or from a terminal:
+
 ```bash
-claude plugin marketplace add <path to this repository>
-claude plugin install task-note-keeper@songbird-mods
+claude plugin marketplace add V-Songbird/mod-works
+claude plugin install task-note-keeper@mod-works
 claude plugin list
-# The list returns task-note-keeper@songbird-mods with Status: ✔ enabled
+# The list returns task-note-keeper@mod-works with Status: ✔ enabled
 ```

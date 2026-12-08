@@ -15,11 +15,19 @@ It does not guard the box's app buttons (commit, create PR, merge and the like),
 
 ## Install
 
+In Claude Code (2.1.275 or later):
+
+```text
+/plugin install decision-guard --marketplace V-Songbird/mod-works
+```
+
+Or from a terminal:
+
 ```bash
-claude plugin marketplace add <path to this repository>
-claude plugin install decision-guard@songbird-mods
+claude plugin marketplace add V-Songbird/mod-works
+claude plugin install decision-guard@mod-works
 claude plugin list
-# The list returns decision-guard@songbird-mods with Status: ✔ enabled
+# The list returns decision-guard@mod-works with Status: ✔ enabled
 ```
 
 ## Add a language

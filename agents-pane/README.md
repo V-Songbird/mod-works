@@ -72,9 +72,17 @@ Claude Code does not document the workflow files. If their layout changes, names
 
 ## Install
 
+In Claude Code (2.1.275 or later):
+
+```text
+/plugin install agents-pane --marketplace V-Songbird/mod-works
+```
+
+Or from a terminal:
+
 ```bash
-claude plugin marketplace add <path to this repository>
-claude plugin install agents-pane@songbird-mods
+claude plugin marketplace add V-Songbird/mod-works
+claude plugin install agents-pane@mod-works
 claude plugin list
-# The list returns agents-pane@songbird-mods with Status: ✔ enabled
+# The list returns agents-pane@mod-works with Status: ✔ enabled
 ```

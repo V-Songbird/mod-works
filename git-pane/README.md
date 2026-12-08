@@ -74,9 +74,17 @@ Nothing else changes. The pane then picks the language from a tag such as `pt-BR
 
 ## Install
 
+In Claude Code (2.1.275 or later):
+
+```text
+/plugin install git-pane --marketplace V-Songbird/mod-works
+```
+
+Or from a terminal:
+
 ```bash
-claude plugin marketplace add <path to this repository>
-claude plugin install git-pane@songbird-mods
+claude plugin marketplace add V-Songbird/mod-works
+claude plugin install git-pane@mod-works
 claude plugin list
-# The list returns git-pane@songbird-mods with Status: ✔ enabled
+# The list returns git-pane@mod-works with Status: ✔ enabled
 ```
