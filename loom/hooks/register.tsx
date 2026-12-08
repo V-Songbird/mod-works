@@ -427,7 +427,7 @@ export const register: Register = on => {
     return (
       <Shader
         module="./loom.ts"
-        values={{ fell: place.fell / VIEW_H, lift: (place.lift * PITCH) / VIEW_H, shift: place.shift / VIEW_H, loose, beat: l.beat, intro: isIntro }}
+        values={{ fell: place.fell / VIEW_H, lift: (place.lift * PITCH) / VIEW_H, shift: place.shift / VIEW_H, loose, parted: Math.min(parted, LOOSE_MOST), beat: l.beat, intro: isIntro }}
       >
         <ui.Svg source={sceneOf(s, woven, S.alt, parted)} alt={S.alt} />
       </Shader>
