@@ -1,5 +1,9 @@
 # usage-ribbon
 
+![Mod Kit preview of usage-ribbon with sample data, light and dark: 7-day and 5-hour meters with reset time, cache status and the effort control](../assets/usage-ribbon.png)
+
+*Light and dark, drawn by [Mod Kit](https://github.com/V-Songbird/mod-kit)'s Desktop preview from the mod's own code.*
+
 A mod for Claude Code. It adds a slim band above the prompt that shows:
 
 - A compact button at the band's start, drawn as `⇊`. It stays dim and does nothing until the context passes 350k tokens. Then it turns full ink, blue in the terminal, and a press runs `/compact` now, with instructions for the summary. They ask it to keep the goal, the current step and the next action. They also ask for your corrections and approvals, decisions with reasons, and the files read or changed with their lines. Test results, failed approaches and exact errors stay too. The summary points to code by path instead of copying it, and leaves out what reloads by itself, such as CLAUDE.md. On Desktop, hovering the button says whether it is on and what it keeps. A press while it is dim shows a toast naming the 350k threshold. While a turn runs, a toast says it waits for the turn to end. The cost: one compaction request.

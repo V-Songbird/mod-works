@@ -1,5 +1,9 @@
 # git-pane
 
+![Mod Kit preview of git-pane on this repository, light and dark: the current branch, the branches, a history filter and the commit graph](../assets/git-pane.png)
+
+*Light and dark, drawn by [Mod Kit](https://github.com/V-Songbird/mod-kit)'s Desktop preview from the mod's own code, on this repository.*
+
 A mod for Claude Code. In a session whose project is inside a Git repository, a **Git** button opens and closes a side pane. The button sits beside the mode labels at the right of the prompt footer. `/git-pane` opens it too, and the pane's own close control closes it. Outside a repository the button does not appear.
 
 The pane shows:

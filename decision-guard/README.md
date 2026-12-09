@@ -1,5 +1,9 @@
 # decision-guard
 
+![Mod Kit preview of decision-guard holding a fast reply with sample data, light and dark: the band says the decision will change billing and was answered in under 5 seconds, with Wait while you read and Continue](../assets/decision-guard.png)
+
+*Light and dark, drawn by [Mod Kit](https://github.com/V-Songbird/mod-kit)'s Desktop preview from the mod's own code. The band shows only when it holds a reply.*
+
 A mod for Claude Code. It watches one thing: the question the Claude desktop app shows in its next-step box when a turn ends.
 
 When you answer with one of that box's buttons faster than the turn's last message can be read, a small model (Haiku) reads the question, the button you chose and the end of that message. If it judges the choice approves something high-stakes, such as how money is charged, security, deleting data, publishing or deploying, your reply is held. A band above the prompt says what the decision will change and asks again:

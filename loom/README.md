@@ -1,5 +1,9 @@
 # Loom
 
+![Mod Kit preview of Loom behind a sample conversation, light and dark: the first woven band of a new session, with the warp running out above and below it](../assets/loom.png)
+
+*The first band of a new session, light and dark, drawn by [Mod Kit](https://github.com/V-Songbird/mod-kit)'s Desktop preview with the app's own shader worker. The cloth grows with each tool call.*
+
 A backstrap loom behind the conversation in the Claude desktop app. The cloth hangs centred in the window with no wood, and grows up and down alike: its warp runs out above and below it, fading into the window. A turn's loose threads lie just under the cloth. Each tool call Claude makes weaves one more thread.
 
 The cloth runs the whole width of the window, faint behind the conversation's glass. A press on it beside the chat column pulls it taut and lets it snap back; the column holds it still, and follows the message box as the window or the sidebar changes.
