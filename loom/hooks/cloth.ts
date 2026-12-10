@@ -355,16 +355,16 @@ export const THEMES: readonly Theme[] = [
       { k0: '#2d3a6e', k1: '#d84a3a', k2: '#f6efe0', k3: '#c9a23a' },
       { k0: '#5c94fc', k1: '#7a4a0c', k2: '#f6efe0', k3: '#c84c0c' },
     ],
-    ['qblock', 'superMushroom', 'coin', 'pipe', 'brickWall', 'cloud', 'star5'],
+    ['qblock', 'superMushroom', 'coin', 'pipe', 'brickWall', 'cloud', 'star5', 'fireFlower', 'castle', 'goalFlag'],
   ),
-  game('Sonic the Hedgehog: gold rings and checks on cobalt', [{ k0: '#1f4fbf', k1: '#f2c230', k2: '#f4f1ea', k3: '#14307a' }], ['goldRing', 'emerald', 'hillChecks', 'chevrons']),
-  game('Crash Bandicoot: crates in orange and dark wood', [{ k0: '#d4701c', k1: '#3f2412', k2: '#f4e7c8', k3: '#9a4a14' }], ['crate', 'wumpa', 'tnt', 'serpent']),
-  game('Halo: olive plate, amber glass, a cyan shield', [{ k0: '#4d5a2e', k1: '#e8a93a', k2: '#9fd6e0', k3: '#2f3a1a' }], ['energySword', 'plasmaGrenade', 'haloRing', 'shield']),
-  game('Metroid: red plate, orange and a green visor', [{ k0: '#8a2a1c', k1: '#f0a030', k2: '#8fe0a8', k3: '#5a1a10' }], ['missile', 'etank', 'morphBall', 'steps']),
-  game('Kirby: stars and hearts on pink', [{ k0: '#f4bccb', k1: '#a8204a', k2: '#2b4fa0', k3: '#e48aa6' }], ['star5', 'tomato', 'hearts', 'scallops']),
-  game('Tetris: bright pieces on the night', [{ k0: '#1c1c2a', k1: '#3fc8e0', k2: '#f0d040', k3: '#3a3a5c' }], ['tetrominoes', 'blocks', 'checks', 'bricks']),
-  game('Hollow Knight: pale lace on a deep blue cave', [{ k0: '#1e2738', k1: '#e8ecf2', k2: '#7fb0e0', k3: '#34415c' }], ['geo', 'lantern', 'soulVessel', 'paleOre']),
-  game('Portal: blue and orange on lab white', [{ k0: '#e6e8ea', k1: '#1f6fd6', k2: '#c9620a', k3: '#b4bac0' }], ['portals', 'cube', 'checks', 'rings']),
+  game('Sonic the Hedgehog: gold rings and checks on cobalt', [{ k0: '#1f4fbf', k1: '#f2c230', k2: '#f4f1ea', k3: '#14307a' }], ['goldRing', 'emerald', 'hillChecks', 'chevrons', 'palm', 'monitor', 'sunflower', 'speedBolt', 'star5', 'checkerFlag']),
+  game('Crash Bandicoot: crates in orange and dark wood', [{ k0: '#d4701c', k1: '#3f2412', k2: '#f4e7c8', k3: '#9a4a14' }], ['crate', 'wumpa', 'tnt', 'serpent', 'crystal', 'blueGem', 'nitro', 'paw', 'stopwatch', 'beachPalm']),
+  game('Halo: olive plate, amber glass, a cyan shield', [{ k0: '#4d5a2e', k1: '#e8a93a', k2: '#9fd6e0', k3: '#2f3a1a' }], ['energySword', 'plasmaGrenade', 'haloRing', 'shield', 'warthog', 'oddball', 'reticle', 'ctfFlag', 'bolt', 'planet']),
+  game('Metroid: red plate, orange and a green visor', [{ k0: '#8a2a1c', k1: '#f0a030', k2: '#8fe0a8', k3: '#5a1a10' }], ['missile', 'etank', 'morphBall', 'steps', 'superMissile', 'iceBeam', 'gunship', 'boots', 'planet', 'phazon']),
+  game('Kirby: stars and hearts on pink', [{ k0: '#f4bccb', k1: '#a8204a', k2: '#2b4fa0', k3: '#e48aa6' }], ['star5', 'tomato', 'hearts', 'scallops', 'shortcake', 'candy', 'moon', 'parasol', 'starRod', 'cloud']),
+  game('Tetris: bright pieces on the night', [{ k0: '#1c1c2a', k1: '#3fc8e0', k2: '#f0d040', k3: '#3a3a5c' }], ['tetrominoes', 'blocks', 'checks', 'bricks', 'oPiece', 'tPiece', 'lPiece', 'zPiece', 'well', 'onionDome']),
+  game('Hollow Knight: pale lace on a deep blue cave', [{ k0: '#1e2738', k1: '#e8ecf2', k2: '#7fb0e0', k3: '#34415c' }], ['geo', 'lantern', 'soulVessel', 'paleOre', 'nail', 'bench', 'paleKey', 'delicateFlower', 'journal', 'rancidEgg']),
+  game('Portal: blue and orange on lab white', [{ k0: '#e6e8ea', k1: '#1f6fd6', k2: '#c9620a', k3: '#b4bac0' }], ['portals', 'cube', 'checks', 'rings', 'portalGun', 'cake', 'floorButton', 'radio', 'longFallBoots', 'lemon']),
   game('Castlevania: crimson crosses on violet stone', [{ k0: '#2a1a2e', k1: '#d04545', k2: '#d8c8a0', k3: '#4a2f50' }], ['bat', 'candle', 'cross', 'laceDiamond']),
   game('Pac-Man: yellow pellets in a blue maze on black', [{ k0: '#0e0e1e', k1: '#f2d23a', k2: '#3a5ae8', k3: '#2a2a52' }], ['pellets', 'cherry', 'fret', 'rings']),
   shelf('textile tradition: brocade lozenges, frets and stars', ['indigo', 'black', 'cochineal', 'pomegranate'], ['diamonds', 'star', 'fret', 'steps', 'triangles', 'cross', 'hourglass', 'chevrons', 'serpent', 'hearts'], DYES),
@@ -706,6 +706,43 @@ const RED_FEATHER = ['.........##', '........#o#', '......##o#.', '.....##o##.',
 const TRAINER = ['.rrrr........', '.rwwr........', '.rrrrr.......', '.rrwrrrr.....', '.rrrwrrrrrr..', 'rrrrrrrrrrrr.', 'wwwwwwwwwwwww', 'ggggggggggggg']
 const SKULL = ['..wwwww..', '.wwwwwww.', 'wlwwwwwww', 'wkkwwwkkw', 'wkkwwwkkw', 'wwwwkwwww', '.wwwwwww.', '..wkwkw..', '..wwwww..']
 const CAULDRON = ['...g....g..', '.....g.....', 'lllllllllll', 'cgggggggggd', '.clcccccdd.', 'cllcccccccd', 'clccccccccd', 'cccccccccdd', '.cccccccdd.', '.c.......d.']
+const FIRE_FLOWER = ['..rrrrrrr..', '.ryyyyyyyr.', 'rywwwwwwwyr', 'rywwwwwwwyr', '.ryyyyyyyr.', '..rrrrrrr..', '.....g.....', '.gg..g..gg.', 'ggg..g..ggg', '.ggg.g.ggg.', '..ggggggg..', '.....g.....']
+const CASTLE = ['....b.b.b....', '....bbbbb....', '....bbybb....', 'b.b.bbbbb.b.b', 'bbbbbbbbbbbbb', 'bblbbyyybblbb', 'bbbbyyyyybbbb', 'bbbbyyyyybbbb']
+const FLAG = ['.y.......', '.sggggggg', '.sgwwgggg', '.sgwwgg..', '.sggg....', '.sg......', '.s.......', '.s.......', '.s.......', '.s.......', 'bbb......']
+const PALM = ['..ggg...ggg..', '.ggggg.ggggg.', 'gg..ggggg..gg', 'g...ggtgg...g', '...gg.t.gg...', '...g..t..g...', '......tt.....', '......tt.....', '.....tt......', '.....tt......', '....tttt.....']
+const MONITOR = ['.sssssssss.', 'sddddddddds', 'sdcccccclds', 'sdccccclcds', 'sdcccclccds', 'sdccclcccds', 'sdcccccccds', 'sddddddddds', '.sssssssss.', '..ss...ss..']
+const SUNFLOWER = ['..y.y.y..', '.yyyyyyy.', 'yyybbbyyy', '.yybbbyy.', 'yyybbbyyy', '.yyyyyyy.', '..y.y.y..', '....g....', '.gg.g.gg.', '..ggggg..', '....g....']
+const CRYSTAL = ['.....l.....', '....lpd....', '....lpd....', '...llppd...', '...llppd.l.', '.l.llppdlpd', 'lpdllppdlpd', 'lpdllppdlpd', 'lpdllppdlpd']
+const PAW = ['..##.##..', '..##.##..', '##.....##', '##.###.##', '..#####..', '.#######.', '.#######.', '..##.##..']
+const STOPWATCH = ['...sss...', '....s....', '..ddddd..', '.dwwkwwd.', 'dwwwkwwwd', 'dwwwkkkwd', 'dwwwwwwwd', '.dwwwwwd.', '..ddddd..']
+const WARTHOG = ['...........d...', '......cccc.dd..', '.....cllgggggg.', '.ggggggggggggg.', 'ggggggggggggggg', 'gkkkkgggggkkkkg', '.kskk.....kksk.', '..kk.......kk..']
+const RETICLE = ['.....c.....', '...ccccc...', '..c..c..c..', '.c.......c.', '.c.......c.', 'ccc..l..ccc', '.c.......c.', '.c.......c.', '..c..c..c..', '...ccccc...', '.....c.....']
+const SNOWFLAKE = ['....c....', '.c..c..c.', '..c.c.c..', '...ccc...', 'ccccwcccc', '...ccc...', '..c.c.c..', '.c..c..c.', '....c....']
+const GUNSHIP = ['......ggg......', '.....glggg.....', '....ggggggg....', '..ooooooooooo..', 'ooyooyooyooyooo', '..ooooooooooo..', '....dd...dd....']
+const BOOT = ['.yyyyy...', '.ooooo...', '.olooo...', '.olooo...', '.olooo...', '.oooooo..', '.ooooooo.', '.oooooooo', 'ddddddddd']
+const PLANET = ['....ppppp....', '...plppppp...', '..pllpppppp..', '..ppppppppd..', 'rrrrrrrrrrrrr', '..ppppppppd..', '..pppppppdd..', '...pppppdd...', '....ppddd....']
+const SHORTCAKE = ['........rr..', '.......rrrr.', '.....kkwwwwk', '...kkwwwwwwk', '.kkwwwwwwwwk', 'kyyyyyyyyyyk', 'kwwrwwwrwwwk', 'kyyyyyyyyyyk', 'kyyyyyyyyyyk', 'kkkkkkkkkkkk']
+const CANDY = ['pp.........pp', 'ppp.kkkkk.ppp', '.ppkrrwrrkpp.', '..kwrrrrrwk..', '.ppkrrrrrkpp.', 'ppp.kkkkk.ppp', 'pp.........pp']
+const MOON = ['..kkkk.....', '.kllk......', 'klyk.......', 'kyyk.......', 'kyyyk......', 'kyyyk......', 'kyyyyk.....', '.kyyyykk.k.', '..kyyyyyyk.', '...kkkkkk..']
+const PARASOL = ['......k......', '....kkrkk....', '..kkwwrwwkk..', '.kwwwrrrwwwk.', 'kwwwrrrrrwwwk', 'kkkkkkkkkkkkk', '......h......', '......h......', '......h......', '......h......', '..h...h......', '...hhh.......']
+const STAR_ROD = ['........k....', '.......kyk...', '....kkkyyykkk', '....kyyyyyyyk', '.....kyyyyyk.', '.....kyykyyk.', '....kyk...kyk', '....kk.....kk', '.....pw......', '....wp.......', '...pw........', '..wp.........', '.pw..........', 'wp...........']
+const O_PIECE = ['llcllc', 'lcdlcd', 'cddcdd', 'llcllc', 'lcdlcd', 'cddcdd']
+const T_PIECE = ['llcllcllc', 'lcdlcdlcd', 'cddcddcdd', '...llc...', '...lcd...', '...cdd...']
+const L_PIECE = ['......llc', '......lcd', '......cdd', 'llcllcllc', 'lcdlcdlcd', 'cddcddcdd']
+const Z_PIECE = ['llcllc...', 'lcdlcd...', 'cddcdd...', '...llcllc', '...lcdlcd', '...cddcdd']
+const WELL = ['s...ppp....s', 's....p.....s', 's..........s', 's..........s', 'syy.......cs', 'syy..oo...cs', 'swwwwwwwwwws', 'srr.ooob.ccs', 's.rrbbbggccs', 'ssssssssssss']
+const ONION_DOME = ['.......y.......', '.......y.......', '......rrr......', '.....rgggr.....', '....rgggggr....', '....rgggggr....', '..y..rgggr..y..', '.ooo..rrr..bbb.', 'ooooo.www.bbbbb', '.ooo..wkw..bbb.', '.www.wwwww.www.', '.wkw.wwkww.wkw.', '.www.wwkww.www.', 'wwwwwwwwwwwwwww']
+const NAIL = ['.........ww', '........wlw', '.......wlw.', '......wlw..', '.....wlw...', '....wlw....', '...wlw.....', '.dd.w......', '..dd.......', '.d.dd......', 'd..........']
+const BENCH = ['.d.........d.', '.dwwwwwwwwwd.', '.dlllllllllld', '.dwwwwwwwwwd.', '.d.........d.', 'ddddddddddddd', 'dwwwwwwwwwwwd', '.d.........d.', '.d.........d.', 'dd.........dd']
+const DELICATE_FLOWER = ['...w.w...', '..wwlww..', '.wwlylww.', '..wwlww..', '...w.w...', '....g....', '..g.g....', '...gg....', '....g.g..', '....gg...', '....g....']
+const JOURNAL = ['dbbbbbbbbb.', 'dbbbbbbbbbw', 'dbblllllbbw', 'dbbbbbbbbbw', 'dbblllbbbbw', 'dbbbbbbbbbw', 'dbbbbbbbbbw', 'dbbbbbbbbbw', '.dddddddddw']
+const RANCID_EGG = ['...ooo...', '..olooo..', '.olooooo.', '.oloo#oo.', 'ooooooooo', 'oo#oooooo', 'oooooo#oo', 'ooooooooo', '.oooo#oo.', '..ooooo..', '...ooo...']
+const PORTAL_GUN = ['...ssssssss.....', '..swwwwwwwwsssss', '.swwwwwwwwwwbbbl', '.swwwwwwwwwwbbbl', '..swwwwwwwwsssss', '...sswsssss.....', '...swws.........', '..swws..........', '..ssss..........']
+const CAKE = ['......o......', '.....oyo.....', '......w......', '..rr..w..rr..', '.wwwwwwwwwww.', 'wwcwwcwwcwwcw', 'ccccccccccccc', 'ccccccccccccc', 'wwwwwwwwwwwww', 'ccccccccccccc', 'ccccccccccccc', 'kkkkkkkkkkkkk']
+const FLOOR_BUTTON = ['....rrrrr....', '..rrlrrrrrr..', '.rrrrrrrrrrr.', '..ddddddddd..', 'ggggggggggggg', '.sssssssssss.']
+const RADIO = ['..kkkkkkkkk..', '..k.......k..', 'ooooooooooooo', 'okwkwkwoowwwo', 'owkwkwkowbbwo', 'okwkwkwowbbwo', 'owkwkwkoowwwo', 'ooooooooooooo', '.k.........k.']
+const LONG_FALL_BOOTS = ['..kkkkkk.....', '..kbbbbk.....', '..kwwwwk.....', '..kwwwwk.....', '..kwwwwk.....', '..kwwwwkkkk..', '..kwwwwwwwwk.', '..kwwwwwwwwwk', '..kdddddddddk', '..kdd....kkk.', '..kkk........']
+const LEMON = ['.......gg...', '...yyyyyg...', '.yylyyyyyy..', 'yylyyyyyyyyd', '.yyyyyyyyyd.', '...yyyyydd..']
 
 /** The seven falling pieces in their own colors, each square two cells. */
 function tetrominoes(): Grid {
@@ -940,6 +977,53 @@ const MOTIFS = {
   trainers: () => bitmap(TRAINER, false, { r: '#e02838', w: '#f4f4f4', g: '#8a8a8a' }),
   skullToken: () => bitmap(SKULL, false, { w: '#c8ccd4', l: '#ffffff', k: K }),
   cauldron: () => bitmap(CAULDRON, false, { c: '#b0682a', l: '#f0c860', d: '#5a3a10', g: '#90e070' }),
+  fireFlower: () => bitmap(FIRE_FLOWER, false, { r: '#e8501a', y: '#f8d030', w: '#fff4e4', g: '#90e070' }),
+  castle: () => bitmap(CASTLE, false, { b: '#c84c0c', l: '#f0b090', y: '#ffd860' }),
+  goalFlag: () => bitmap(FLAG, false, { s: '#f4f4f4', y: '#f8d030', g: '#fff4e4', w: '#30a030', b: '#c84c0c' }),
+  checkerFlag: () => bitmap(FLAG, false, { s: GOLD.y, y: GOLD.l, g: GOLD.y, w: '#e8608a', b: GOLD.d }),
+  palm: () => bitmap(PALM, false, { g: '#50c050', t: '#e08a3a' }),
+  beachPalm: () => bitmap(PALM, false, { g: '#90e070', t: '#f4e7c8' }),
+  monitor: () => bitmap(MONITOR, false, { s: '#c8ccd4', d: '#3a4050', c: '#3a8cff', l: '#c8e8ff', y: GOLD.y }),
+  sunflower: () => bitmap(SUNFLOWER, false, { y: GOLD.y, b: '#a0522d', g: '#50c050' }),
+  speedBolt: () => bitmap(BOLT, false, { c: GOLD.y, l: GOLD.l }),
+  crystal: () => bitmap(CRYSTAL, false, { p: '#a050d0', l: '#f4bccb', d: '#5a2d6e' }),
+  blueGem: () => bitmap(DIAMOND, false, { c: '#3a8cff', l: '#c8e8ff', d: '#1a4aa0' }),
+  nitro: () => paint(crate(), { 1: '#30a030', 2: '#90e070' }),
+  paw: () => bitmap(PAW),
+  stopwatch: () => bitmap(STOPWATCH, false, { s: GOLD.y, d: '#8a5a1e', w: '#f4f0e0', k: K }),
+  warthog: () => bitmap(WARTHOG, false, { g: '#c9b48a', c: '#9fd6e0', l: '#e0f6ff', d: '#6a7078', k: '#6a7078', s: '#e8ecf2' }),
+  oddball: () => bitmap(SKULL, false, { w: '#e8e4d8', l: '#ffffff', k: K }),
+  reticle: () => bitmap(RETICLE, false, { c: '#40b8ff', l: '#e0f6ff' }),
+  ctfFlag: () => bitmap(FLAG, false, { s: '#c8ccd4', y: '#e8ecf2', g: '#3a8cff', w: '#c8e8ff', b: '#6a7078' }),
+  superMissile: () => bitmap(MISSILE, false, { g: '#6a7a40', w: '#f4f4f4', r: '#2fb84a', o: '#f8a030' }),
+  iceBeam: () => bitmap(SNOWFLAKE, false, { c: '#bff0ff', w: '#ffffff' }),
+  gunship: () => bitmap(GUNSHIP, false, { o: '#e86a10', l: '#ffe8a0', g: '#8fe0a8', d: '#a8700c', y: '#f8b030' }),
+  boots: () => bitmap(BOOT, false, { y: '#f8b030', o: '#e86a10', l: '#ffe8a0', d: '#a8700c' }),
+  planet: () => bitmap(PLANET, false, { p: '#4fb3a9', l: '#8fe0a8', d: '#2f7a74', r: '#f8b030' }),
+  phazon: () => bitmap(CRYSTAL, false, { p: '#3a8cff', l: '#c8e8ff', d: '#1a4aa0' }),
+  shortcake: () => bitmap(SHORTCAKE, false, { r: '#e02838', w: '#fff4e4', y: '#f0c860', k: K }),
+  candy: () => bitmap(CANDY, false, { p: '#3a8cff', r: '#e02838', w: '#ffffff', k: K }),
+  moon: () => bitmap(MOON, false, { y: '#f8d030', l: '#fff1a8', k: K }),
+  parasol: () => bitmap(PARASOL, false, { r: '#e02838', w: '#ffffff', k: K, h: '#8a5a1e' }),
+  starRod: () => bitmap(STAR_ROD, false, { y: '#f8d030', k: K, p: '#a8204a', w: '#f8d030' }),
+  oPiece: () => bitmap(O_PIECE, false, { l: '#fff1a8', c: '#f0d040', d: '#a8700c' }),
+  tPiece: () => bitmap(T_PIECE, false, { l: '#b0a0c0', c: '#a050d0', d: '#5a2d6e' }),
+  lPiece: () => bitmap(L_PIECE, false, { l: '#ffd0a0', c: '#f09030', d: '#9a4a14' }),
+  zPiece: () => bitmap(Z_PIECE, false, { l: '#ff9aa0', c: '#e04040', d: '#c83030' }),
+  well: () => bitmap(WELL, false, { s: '#6a7078', p: '#a050d0', y: '#f0d040', c: '#3fc8e0', o: '#f09030', w: '#ffffff', r: '#e04040', b: '#3060d8', g: '#50c050' }),
+  onionDome: () => bitmap(ONION_DOME, false, { y: '#f8d030', r: '#e02838', g: '#30a030', o: '#f09030', b: '#3060d8', k: K, w: '#f4f0e0' }),
+  nail: () => bitmap(NAIL, false, { w: '#e8ecf2', l: '#ffffff', d: '#9fb6d6' }),
+  bench: () => bitmap(BENCH, false, { w: '#e8ecf2', l: '#7fb0e0', d: '#9fb6d6' }),
+  paleKey: () => bitmap(KEY, false, { s: '#e8ecf2', l: '#ffffff', d: '#7fb0e0' }),
+  delicateFlower: () => bitmap(DELICATE_FLOWER, false, { w: '#e8ecf2', l: '#ffffff', y: '#9fd0ff', g: '#8fe0a8' }),
+  journal: () => bitmap(JOURNAL, false, { b: '#7fb0e0', d: '#3e5590', l: '#e8ecf2', w: '#f4f0e0' }),
+  rancidEgg: () => bitmap(RANCID_EGG, false, { o: '#e8e4d8', l: '#ffffff', '#': '#6b7a3a' }),
+  portalGun: () => bitmap(PORTAL_GUN, false, { s: '#6a7078', w: '#f4f4f4', b: '#1f6fd6', l: '#9fd0ff' }),
+  cake: () => bitmap(CAKE, false, { o: '#e8730a', y: '#f8d030', w: '#fff4e4', r: '#e02020', c: '#5a3a10', k: '#6a7078' }),
+  floorButton: () => bitmap(FLOOR_BUTTON, false, { r: '#e02020', l: '#ff9aa0', d: '#7a2235', g: '#b4bac0', s: '#6a7078' }),
+  radio: () => bitmap(RADIO, false, { o: '#e8730a', k: '#6a7078', w: '#f4f0e0', b: '#1f6fd6' }),
+  longFallBoots: () => bitmap(LONG_FALL_BOOTS, false, { k: K, w: '#f4f4f4', b: '#1f6fd6', d: '#6a7078' }),
+  lemon: () => bitmap(LEMON, false, { g: '#40a040', y: '#f8d030', l: '#fff1a8', d: '#a8700c' }),
 } satisfies Record<string, (r: (k: number) => number, seed: number, band: number) => Grid>
 
 export type Motif = keyof typeof MOTIFS
