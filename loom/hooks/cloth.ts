@@ -921,11 +921,14 @@ export function styleOf(seed: number): { weave: 'plain' | 'twill' | 'basket'; sc
 
 /**
  * The figure of a band: a seeded pick from its theme's figures only, with the sizes and thicknesses drawn too. The
- * cloth opens with the theme's first figure, its signature.
+ * cloth opens with the theme's first figure, its signature, and no figure is woven twice in a row (owner, 2026-12-10):
+ * each figure band steps from the one before it by 1 to n - 1 places, so it draws evenly from every other figure.
  */
 export function motifOf(seed: number, band: number): Motif {
   const own = themeOf(seed).motifs
-  return band === 1 ? own[0]! : own[Math.floor(hash(seed, 50, band) * own.length)]!
+  let i = 0
+  for (let b = 3; b <= band; b += 2) i = (i + 1 + Math.floor(hash(seed, 50, b) * (own.length - 1))) % own.length
+  return own[i]!
 }
 
 function figureOf(seed: number, band: number): Grid {
