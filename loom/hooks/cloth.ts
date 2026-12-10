@@ -899,11 +899,12 @@ export const MOTIF_NAMES = Object.keys(MOTIFS) as Motif[]
  */
 export const LACE: ReadonlySet<Motif> = new Set(['laceDiamond', 'scallops', 'hemstitch', 'bobbinet', 'tulle'])
 /**
- * How much of the mid shade a lace band's net keeps, and how wide the one warp end crossing each hole is. With these a
- * hole stands at least 1.3 apart from its net, 1.8 on most dye sets, in light and dark (it was 1.07 to 1.32).
+ * How much of the mid shade a lace band's net keeps. The one warp end crossing each hole is the bare warp of the
+ * margins, as wide and as sheer, so a hole reads as the same window the warp runs out into: a flat hole, bare or
+ * tinted, read as cream or grey yarn in light mode (render-critic, 2026-11-27).
  */
 const SHEER = 0.8
-const HOLE_WARP = 0.75
+const HOLE_WARP = 'stroke-width="1.5" opacity="0.8"'
 
 /** A figure woven with each of its cells `s` threads wide and tall. */
 const scaled = (grid: Grid, s: number): Grid =>
@@ -1003,7 +1004,7 @@ function figurePattern(id: string, grid: Grid, gap: number, x: number, y: number
   // The veil is one shape, the whole repeat less its holes: abutting see-through runs drew a seam between rows, which
   // read as a faint rectangle behind each figure (render-critic, 2026-11-26).
   const veil = sheer ? `<path class="k3" fill-opacity="${SHEER}" fill-rule="evenodd" d="M0 0h${w}v${h}h${-w}z${holes}"/>` : ''
-  if (warp) rects += `<path class="w" stroke-width="${HOLE_WARP}" d="${warp}"/>`
+  if (warp) rects += `<path class="w" ${HOLE_WARP} d="${warp}"/>`
   return `<pattern id="${id}" x="${n(x)}" y="${n(y)}" width="${w}" height="${h}" patternUnits="userSpaceOnUse">${veil}${rects}</pattern>`
 }
 
