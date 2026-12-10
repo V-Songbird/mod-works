@@ -15,6 +15,7 @@ docs/apis/private/
 # Development material kept on this machine only
 /.claude/
 /.foreman/
+/.foundry/
 /AGENTS.md
 /CLAUDE.md
 /CONTRIBUTING.md
