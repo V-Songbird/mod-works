@@ -344,11 +344,11 @@ const shelf = (name: string, grounds: readonly Ground[], motifs: readonly Motif[
  * so every drawn set still belongs to exactly one theme. A theme's first figure is its signature: its cloth opens with it.
  */
 export const THEMES: readonly Theme[] = [
-  game('The Legend of Zelda: swords and hearts on a green tunic', [{ k0: '#2f6b3a', k1: '#e8c55a', k2: '#f3ead8', k3: '#1c4425' }], ['triforce', 'heroShield', 'sword', 'ocarina', 'rupee', 'heartRed']),
-  game('Dark Souls: a last fire on grey stone', [{ k0: '#3a3633', k1: '#e07a2e', k2: '#d9c9a8', k3: '#5e5650' }], ['bonfire', 'estus', 'flame', 'cross']),
-  game('Minecraft: grass over dirt, flecked with stone', [{ k0: '#7a5236', k1: '#7cc24a', k2: '#e0dcd2', k3: '#4f3421' }], ['voxel', 'ore', 'diamondSword', 'bricks']),
-  game('BioShock: brass sunbursts on deep teal', [{ k0: '#123c44', k1: '#d4a94a', k2: '#e9dcc0', k3: '#2a6a6e' }], ['lighthouse', 'plasmid', 'divingHelmet', 'sunburst']),
-  game('Banjo-Kazooie: gold puzzle pieces, honeycomb and feathers on blue', [{ k0: '#2c3f8f', k1: '#e9b23c', k2: '#f3ead8', k3: '#4a5fb0' }], ['puzzle', 'note', 'honeycomb', 'feather', 'egg']),
+  game('The Legend of Zelda: swords and hearts on a green tunic', [{ k0: '#2f6b3a', k1: '#e8c55a', k2: '#f3ead8', k3: '#1c4425' }], ['triforce', 'heroShield', 'sword', 'ocarina', 'rupee', 'heartRed', 'bomb', 'key', 'potion', 'boomerang']),
+  game('Dark Souls: a last fire on grey stone', [{ k0: '#3a3633', k1: '#e07a2e', k2: '#d9c9a8', k3: '#5e5650' }], ['bonfire', 'estus', 'flame', 'cross', 'darksign', 'titanite', 'homewardBone', 'firebomb', 'knightHelm', 'longsword']),
+  game('Minecraft: grass over dirt, flecked with stone', [{ k0: '#7a5236', k1: '#7cc24a', k2: '#e0dcd2', k3: '#4f3421' }], ['voxel', 'ore', 'diamondSword', 'bricks', 'pickaxe', 'diamond', 'torch', 'chest', 'enderPearl', 'goldenApple']),
+  game('BioShock: brass sunbursts on deep teal', [{ k0: '#123c44', k1: '#d4a94a', k2: '#e9dcc0', k3: '#2a6a6e' }], ['lighthouse', 'plasmid', 'divingHelmet', 'sunburst', 'syringe', 'bolt', 'skyline', 'porthole', 'wrench', 'bubbles']),
+  game('Banjo-Kazooie: gold puzzle pieces, honeycomb and feathers on blue', [{ k0: '#2c3f8f', k1: '#e9b23c', k2: '#f3ead8', k3: '#4a5fb0' }], ['puzzle', 'note', 'honeycomb', 'feather', 'egg', 'backpack', 'redFeather', 'trainers', 'skullToken', 'cauldron']),
   game(
     'Super Mario: spotted caps, bricks, clouds and eggs under a night sky or a day one',
     [
@@ -681,6 +681,31 @@ const CANDLE = ['..o..', '.oyo.', '..o..', '.www.', '.www.', '.www.', '.www.', '
 const WUMPA = ['....gg..', '...g....', '.rrrrrr.', 'ryyrrrrr', 'ryrrrrrr', 'rrrrrrrr', 'rrrrrrrr', '.rrrrrr.']
 const TNT = ['ddddddddd', 'drrrrrrrd', 'drrrrrrrd', 'dwwwwwwwd', 'dwrwrwrwd', 'dwwwwwwwd', 'drrrrrrrd', 'drrrrrrrd', 'ddddddddd']
 const NOTE = ['...yyy.', '...y.yy', '...y..y', '...y...', '...y...', '...y...', '.yyy...', 'yyyy...', 'yyyy...', '.yy....']
+const BOMB = ['.......yoy.', '......s.y..', '....sss....', '..bbbbbbb..', '.bblbbbbbb.', 'bbllbbbbbbb', 'bblbbbbbbbb', 'bbbbbbbbbbb', 'bbbbbbbbbdb', '.bbbbbbbdd.', '..bbbbbdd..']
+const KEY = ['..sssss..', '.sllllss.', 'ss.....ss', 'sl.....ds', 'ss.....ss', '.ssssssd.', '...ss....', '...ssss..', '...ss....', '...sss...', '...ss....', '...ssss..', '...ss....']
+const POTION = ['...ccc...', '..wwwww..', '...wgw...', '...wgw...', '..wwgww..', '.wrrrrrw.', 'wrlrrrrrw', 'wrlrrrrrw', 'wrrrrrrrw', 'wrrrrrrrw', '.wrrrrrw.', '..wwwww..']
+const BOOMERANG = ['.bbbb......', 'bllbbbbb...', 'blrrbbbbbb.', 'bbrrb..bbbd', 'bbbb.....dd', 'bbb........', '.bbb.......', '.bbb.......', '..bbd......', '..bdd......', '...d.......']
+const DARKSIGN = ['.....rrr.....', '...rrooorr...', '..roooyooor..', '.rooy...yoor.', '.roy.....yor.', 'roo.......oor', 'roy.......yor', 'roo.......oor', '.roy.....yor.', '.rooy...yoor.', '..roooyooor..', '...rrooorr...', '.....rrr.....']
+const TITANITE = ['.....w.....', '....lwg....', '..w.lwg....', '.lwglwg....', '.lwglwg.w..', '.lwglwglwg.', '.lwglwglwg.', '.lwglwglwg.', '.lwglwglwg.', '.lwglwglwg.', '.ddddddddd.']
+const BONE = ['.ww.......ww.', 'wwww.....wwww', '.lllwwwwwwww.', '.wwwwwwwwwwd.', 'wwwd.....wddd', '.dd.......dd.']
+const HELM = ['....rrr....', '...rrrrr...', '.....s.....', '..sssssss..', '.slssssssd.', 'slssssssssd', 'skkkkskkkkd', 'slssssssssd', 'slskskskssd', 'slskskskssd', '.lssssssdd.', '..ddddddd..']
+const PICKAXE = ['...ccccc....', '..cllllccc..', '...dddddddc.', '........wdcc', '.......whdlc', '......wh.dlc', '.....wh..dlc', '....wh...dc.', '...wh.....c.', '..wh........', '.wh.........', 'wh..........']
+const DIAMOND = ['...ccccc...', '..clccccd..', '.cllcccccd.', 'cccccccccdd', '.ccccccccd.', '..cccccdd..', '...cccdd...', '....cdd....', '.....d.....']
+const TORCH = ['..oo..', '.oyyo.', '.ylly.', '.oyyo.', '..ww..', '..wd..', '..ww..', '..wd..', '..ww..', '..dd..']
+const CHEST = ['dddddddddddd', 'dlllllllllld', 'dwwwwwwwwwwd', 'dwwwwwwwwwwd', 'ddddddssdddd', 'dwwwwwsswwwd', 'dwwwwwwwwwwd', 'dwwwwwwwwwwd', 'dwwwwwwwwwwd', 'dddddddddddd']
+const PEARL = ['...ddd...', '.ddeeedd.', '.dlleeed.', 'delccceed', 'deeccceed', 'deeccceed', '.deeeeed.', '.ddeeedd.', '...ddd...']
+const APPLE = ['....d....', '....dgg..', '.yyy.yyy.', 'yllyyyyyy', 'ylyyyyyyy', 'yyyyyyyyd', 'yyyyyyyyd', '.yyyyyyd.', '..yy.yd..']
+const SYRINGE = ['...........w....', '....gggggggw...w', '....glleeegw...w', 'nnnngeeeeegwwwww', '....geeeeegw...w', '....gggggggw...w', '...........w....']
+const BOLT = ['.....llll', '....lccc.', '...lccc..', '..lccc...', '.lcccccc.', '.cccccc..', '....ccc..', '...ccc...', '..ccc....', '..cc.....', '.cc......', '.c.......']
+const SKYLINE = ['.......y.......', '.......y.......', '.......y.......', '.......w...ww..', '......www.wwww.', '..ww..wyw.wwww.', '.wwww.www.wyyw.', '.wyyw.wyw.wwww.', '.wwww.www.wyyw.', '.wyyw.wyw.wwww.', 'wwwwwwwwwwwyyww', 'wwwwwwwwwwwwwww']
+const PORTHOLE = ['...bbbbb...', '..bbblbbb..', '.blbgggblb.', 'bbbwwgggbbb', 'bbgwgggggbb', 'blggggggglb', 'bbgggggggbb', 'bbbgggggbbb', '.blbgggblb.', '..bbblbbb..', '...bbbbb...']
+const WRENCH = ['.......ss..', '......sls.s', '......ss.ss', '......sssss', '.....ssssd.', '....sssd...', '...ssd.....', '..rr.......', '.rr........', 'ss.........', 's..........']
+const BUBBLES = ['........bbb..', '.......bl..b.', '.......b...b.', '.......b...b.', '........bbb..', '..bbb........', '.bl..b.......', 'bl....b...b..', 'b.....b..b.b.', 'b.....b...b..', '.b...b.......', '..bbb........']
+const BACKPACK = ['....ddd....', '...d...d...', '..bbbbbbb..', '.bllbbbbbb.', '.blbbbbbbb.', 'dbbbbbbbbbd', 'dbpppppppbd', 'dbpppypppbd', 'dbpppppppbd', 'dbbbbbbbbbd', '.bbbbbbbbb.', '.dd.....dd.']
+const RED_FEATHER = ['.........##', '........#o#', '......##o#.', '.....##o##.', '.....#o##..', '...##o##...', '..##o##....', '..#o##.....', '..o#.......', '.o.........', 'o..........']
+const TRAINER = ['.rrrr........', '.rwwr........', '.rrrrr.......', '.rrwrrrr.....', '.rrrwrrrrrr..', 'rrrrrrrrrrrr.', 'wwwwwwwwwwwww', 'ggggggggggggg']
+const SKULL = ['..wwwww..', '.wwwwwww.', 'wlwwwwwww', 'wkkwwwkkw', 'wkkwwwkkw', 'wwwwkwwww', '.wwwwwww.', '..wkwkw..', '..wwwww..']
+const CAULDRON = ['...g....g..', '.....g.....', 'lllllllllll', 'cgggggggggd', '.clcccccdd.', 'cllcccccccd', 'clccccccccd', 'cccccccccdd', '.cccccccdd.', '.c.......d.']
 
 /** The seven falling pieces in their own colors, each square two cells. */
 function tetrominoes(): Grid {
@@ -888,6 +913,33 @@ const MOTIFS = {
   wumpa: () => bitmap(WUMPA, false, { g: '#40a040', r: '#e8501a', y: '#f8a030' }),
   tnt: () => bitmap(TNT, false, { d: '#5a1a10', r: '#c82020', w: '#f4f0e0' }),
   note: () => bitmap(NOTE, false, { y: '#f8c830' }),
+  bomb: () => bitmap(BOMB, false, { b: '#5c94fc', l: '#c8e8ff', d: '#2b4fa0', s: '#d0c8b0', y: '#ffe060', o: '#f07820' }),
+  key: () => bitmap(KEY, false, { s: '#c8ccd4', l: '#ffffff', d: '#7a7a86' }),
+  potion: () => bitmap(POTION, false, { c: '#8a5a1e', w: '#d8f0f0', g: '#9fd6e0', r: '#d02838', l: '#ff9aa0' }),
+  boomerang: () => bitmap(BOOMERANG, false, { b: '#c8963a', l: '#f0c060', d: '#8a4a00', r: '#c8302c' }),
+  darksign: () => bitmap(DARKSIGN, false, { r: '#c83030', o: '#f07820', y: '#f8c840' }),
+  titanite: () => bitmap(TITANITE, false, { l: '#ffffff', w: '#e8ecf2', g: '#b4bac0', d: '#7a7a86' }),
+  homewardBone: () => bitmap(BONE, false, { w: '#e8e4d8', l: '#ffffff', d: '#d0c8b0' }),
+  firebomb: () => bitmap(BOMB, false, { b: '#a8a8a8', l: '#e0dcd2', d: '#6a7078', s: '#d0c8b0', y: '#f8c840', o: '#f07820' }),
+  knightHelm: () => bitmap(HELM, false, { r: '#c83030', s: '#c8ccd4', l: '#ffffff', d: '#7a7a86', k: K }),
+  longsword: () => bitmap(SWORD, false, { '#': '#e8ecf2', o: '#8a8a8a' }),
+  pickaxe: () => bitmap(PICKAXE, false, { c: '#4ae0e0', l: '#c0f8ff', d: '#2a8a8a', w: '#e2c17a', h: '#c8963a' }),
+  diamond: () => bitmap(DIAMOND, false, { c: '#4ae0e0', l: '#c0f8ff', d: '#2a8a8a' }),
+  torch: () => bitmap(TORCH, false, { o: '#f07820', y: '#f8c840', l: '#fff1a8', w: '#c8963a', d: '#8a5a1e' }),
+  chest: () => bitmap(CHEST, false, { w: '#c8963a', l: '#f0c060', d: '#5a3a10', s: '#c8ccd4' }),
+  enderPearl: () => bitmap(PEARL, false, { d: '#2f7a74', e: '#4fb3a9', c: '#8fe0a8', l: '#ffffff' }),
+  goldenApple: () => bitmap(APPLE, false, { ...GOLD, g: '#40a040' }),
+  syringe: () => bitmap(SYRINGE, false, { n: '#c0c0c0', g: '#d8f0f0', e: '#3a8cff', l: '#c8e8ff', w: '#c8963a' }),
+  bolt: () => bitmap(BOLT, false, { c: '#bff0ff', l: '#ffffff' }),
+  skyline: () => bitmap(SKYLINE, false, { w: '#f4f0e0', y: '#ffd860' }),
+  porthole: () => bitmap(PORTHOLE, false, { b: '#c8963a', l: '#f0c060', g: '#1080a0', w: '#c0f8ff' }),
+  wrench: () => bitmap(WRENCH, false, { s: '#c0c0c0', l: '#e8ecf2', d: '#8a8a8a', r: '#c83030' }),
+  bubbles: () => bitmap(BUBBLES, false, { b: '#bff0ff', l: '#ffffff' }),
+  backpack: () => bitmap(BACKPACK, false, { b: '#5c94fc', l: '#c8e8ff', d: '#c8963a', p: '#9fd0ff', y: GOLD.y }),
+  redFeather: () => bitmap(RED_FEATHER, false, { '#': '#e02838', o: '#ff9aa0' }),
+  trainers: () => bitmap(TRAINER, false, { r: '#e02838', w: '#f4f4f4', g: '#8a8a8a' }),
+  skullToken: () => bitmap(SKULL, false, { w: '#c8ccd4', l: '#ffffff', k: K }),
+  cauldron: () => bitmap(CAULDRON, false, { c: '#b0682a', l: '#f0c860', d: '#5a3a10', g: '#90e070' }),
 } satisfies Record<string, (r: (k: number) => number, seed: number, band: number) => Grid>
 
 export type Motif = keyof typeof MOTIFS
