@@ -550,7 +550,10 @@ function laceDiamond(r: number): Grid {
 /**
  * Lace: arches outlined in the figure's dye, each a niche round a whole rose of eyelets with an accent at its heart.
  * Arches cut at their diameter read as cut flat at the base, and closed or stood on bare jambs still did (render-critics,
- * 2026-11-27 and 2026-12-10); so the jambs end in feet, with a bare row under them and one over the crown.
+ * 2026-11-27 and 2026-12-10); so the jambs end in feet, with a bare row under them and one over the crown. The rose
+ * keeps one size in every arch: grown with the arch, it crowded the large arch's shoulders (render-critics, 2026-12-10).
+ * Below n = 5 woven bold, or n = 6 woven fine, that rose crowds the legs (render-critics, 2026-12-10), so no arch is
+ * drawn smaller.
  */
 function scallops(n: number): Grid {
   return {
@@ -563,7 +566,7 @@ function scallops(n: number): Grid {
       if (y === 2 * n - 1) return Math.abs(x) <= 1 || Math.abs(x - 2 * n) <= 1 ? 1 : 0
       if (y <= n ? Math.abs(d - n) < 0.6 : x === 0 || x === 2 * n) return 1
       if (d < 0.5) return 2
-      return d < n - 1.5 && open(Math.round(d)) ? 3 : 0
+      return d < 3.5 && open(Math.round(d)) ? 3 : 0
     },
   }
 }
@@ -912,7 +915,7 @@ const MOTIFS = {
   birds: (_, s, b) => birds(s, b),
   flower: () => bitmap(FLOWER),
   laceDiamond: r => laceDiamond(4 + Math.floor(r(1) * 4)),
-  scallops: r => scallops(4 + Math.floor(r(1) * 3)),
+  scallops: (r, s) => scallops(Math.max(styleOf(s).scale === 1 ? 6 : 5, 4 + Math.floor(r(1) * 3))),
   hemstitch: () => bitmap(HEM),
   chevrons: r => chevrons(3 + Math.floor(r(1) * 4)),
   cross: r => cross(3 + Math.floor(r(1) * 3)),
