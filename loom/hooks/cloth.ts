@@ -369,7 +369,7 @@ export const THEMES: readonly Theme[] = [
   game('Tetris: bright pieces on the night', [{ k0: '#1c1c2a', k1: '#3fc8e0', k2: '#f0d040', k3: '#3a3a5c' }], ['tetrominoes', 'blocks', 'checks', 'bricks', 'oPiece', 'tPiece', 'lPiece', 'zPiece', 'well', 'onionDome']),
   game('Hollow Knight: pale lace on a deep blue cave', [{ k0: '#1e2738', k1: '#e8ecf2', k2: '#7fb0e0', k3: '#34415c' }], ['geo', 'lantern', 'soulVessel', 'paleOre', 'nail', 'bench', 'paleKey', 'delicateFlower', 'journal', 'rancidEgg']),
   game('Portal: blue and orange on lab white', [{ k0: '#e6e8ea', k1: '#1f6fd6', k2: '#c9620a', k3: '#b4bac0' }], ['portals', 'cube', 'checks', 'rings', 'portalGun', 'cake', 'floorButton', 'radio', 'longFallBoots', 'lemon']),
-  game('Castlevania: crimson crosses on violet stone', [{ k0: '#cbb5d0', k1: '#d04545', k2: '#62542f', k3: '#9e7fa5' }], ['bat', 'candle', 'cross', 'laceDiamond', 'axe', 'dagger', 'holyWater', 'potRoast', 'coffin', 'gothicWindow']),
+  game('Castlevania: crimson crosses on violet stone', [{ k0: '#cbb5d0', k1: '#d04545', k2: '#62542f', k3: '#9e7fa5' }], ['gothicWindow', 'candle', 'cross', 'laceDiamond', 'axe', 'stopwatch', 'holyWater', 'potRoast', 'coffin', 'heartRed']),
   game('Pac-Man: yellow pellets in a blue maze on black', [{ k0: '#0e0e1e', k1: '#f2d23a', k2: '#3a5ae8', k3: '#2a2a52' }], ['pellets', 'cherry', 'fret', 'rings', 'strawberry', 'redApple', 'melon', 'bell', 'mazeKey', 'joystick']),
   shelf('textile tradition: brocade lozenges, frets and stars', ['indigo', 'black', 'cochineal', 'pomegranate'], ['diamonds', 'star', 'fret', 'steps', 'triangles', 'cross', 'hourglass', 'chevrons', 'serpent', 'hearts'], DYES),
   shelf('lace: tulle, bobbinet and scallops', ['cotton', 'grey', 'rose'], ['tulle', 'bobbinet', 'laceDiamond', 'scallops', 'hemstitch', 'laceHeart', 'laceStar', 'laceFlower', 'laceLeaf', 'laceButterfly'], [
@@ -690,7 +690,6 @@ const SOUL_VESSEL = ['...ddd...', '.ddwwwdd.', '.dwwllwd.', 'dwwlllwwd', 'dwwwlw
 const TOMATO = ['....g....', '..ggggg..', '.rrrgrrr.', 'rwwrrrrrr', 'rwrrrrrrr', 'rrrrrrrrr', 'rrrrrrrrr', '.rrrrrrr.', '...rrr...']
 const BONFIRE = ['....s....', '....s....', '..sssss..', '...oso...', '..oosoo..', '.ooysyoo.', '.oyysyyo.', 'ooyysyyoo', '.aaasaaa.', 'aaaaaaaaa']
 const ESTUS = ['..ggg..', '...g...', '...g...', '..ggg..', '.gooog.', 'gooyoog', 'goyyoog', 'gooooog', '.gooog.', '..ggg..']
-const BAT = ['.....o.o.....', 'o...ooooo...o', 'oo.oororoo.oo', 'ooooooooooooo', '.ooo.ooo.ooo.', '..o...o...o..']
 const CANDLE = ['..o..', '.oyo.', '..o..', '.www.', '.www.', '.www.', '.www.', 'yyyyy', '..y..', '.yyy.']
 const WUMPA = ['....gg..', '...g....', '.rrrrrr.', 'ryyrrrrr', 'ryrrrrrr', 'rrrrrrrr', 'rrrrrrrr', '.rrrrrr.']
 const TNT = ['ddddddddd', 'drrrrrrrd', 'drrrrrrrd', 'dwwwwwwwd', 'dwrwrwrwd', 'dwwwwwwwd', 'drrrrrrrd', 'drrrrrrrd', 'ddddddddd']
@@ -758,11 +757,10 @@ const RADIO = ['..kkkkkkkkk..', '..k.......k..', 'ooooooooooooo', 'okwkwkwoowwwo
 const LONG_FALL_BOOTS = ['..kkkkkk.....', '..kbbbbk.....', '..kwwwwk.....', '..kwwwwk.....', '..kwwwwk.....', '..kwwwwkkkk..', '..kwwwwwwwwk.', '..kwwwwwwwwwk', '..kdddddddddk', '..kdd....kkk.', '..kkk........']
 const LEMON = ['.......gg...', '...yyyyyg...', '.yylyyyyyy..', 'yylyyyyyyyyd', '.yyyyyyyyyd.', '...yyyyydd..']
 const AXE = ['..oo..o..oo..', '.ossoohoosso.', 'oslssohossdso', 'oslsssssssdso', 'oslsssssssdso', 'oslssohossdso', '.ossoohoosso.', '..oo.oho.oo..', '.....oho.....', '.....oho.....', '.....oho.....', '.....oho.....', '....ohhho....', '.....ooo.....']
-const DAGGER = ['.....oooooo....', '.oooossssssoo..', 'ohhhdlllllssso.', 'ohhhdssssssssso', '.oooosssssssoo.', '.....ooooooo...']
 const HOLY_WATER = ['...ccc...', '...ccc...', '....w....', '...www...', '..wbbbw..', '.wbbbbbw.', 'wbblbbbbw', 'wblbbbbbw', 'wbbbbbbbw', '.wbbbbbw.', '..wwwww..']
 const POT_ROAST = ['...rrrrr.....', '.rrllrrrrr...', 'rrlrrrrrrrr..', 'rrrrrrrrrrrd.', 'rrrrrrrrrrd..', '.rrrrrrrrdd..', '..rrrrrdddw..', '....dddd.www.', '.........wwww', '..........ww.']
 const COFFIN = ['...wwwww...', '..wbbbbbw..', '.wbbbybbbw.', 'wbbbbybbbbw', 'wbbyyyyybbw', 'wbbbbybbbbw', '.wbbbybbbw.', '.wbbbbbbbw.', '.wbbbbbbbw.', '..wbbbbbw..', '..wbbbbbw..', '..wbbbbbw..', '...wbbbw...', '...wwwww...']
-const GOTHIC_WINDOW = ['......o......', '.....oso.....', '....osyso....', '...osyyyso...', '..osyyyyyso..', '.osrrrsrrrso.', '.osrrrsrrrso.', '.osbbbsbbbso.', '.osbbbsbbbso.', '.ossssssssso.', '.osrrrsbbbso.', '.osrrrsbbbso.', '.ossssssssso.', '..ooooooooo..']
+const GOTHIC_WINDOW = ['.....o.....', '....oso....', '....oso....', '...ossso...', '..ossysso..', '.ossyyysso.', '.osssyssso.', '.osrrsbbso.', '.osrrsbbso.', '.ossssssso.', '.osbbsrrso.', '.osbbsrrso.', '.osbbsrrso.', '.ooooooooo.']
 const STRAWBERRY = ['..g.g.g..', '.ggggggg.', 'rrrgggrrr', 'ryrrrrryr', 'rrrryrrrr', 'ryrrrrryr', '.rrryrrr.', '.ryrrryr.', '..rrrrr..', '...ryr...', '....r....']
 const MELON = ['rrrrrrrrrrrrr', 'wrrkrrrrrkrrw', 'gwrrrrkrrrrwg', '.gwrrrrrrrwg.', '..gwwwwwwwg..', '...ggggggg...']
 const BELL = ['....d....', '...yyy...', '..yllyy..', '..ylyyy..', '.yylyyyy.', '.yylyyyy.', '.yyyyyyy.', 'yyyyyyyyy', 'ddddddddd', '....l....']
@@ -982,7 +980,6 @@ const MOTIFS = {
   tomato: () => bitmap(TOMATO, false, { g: '#40a040', r: '#e02838', w: '#ffffff' }),
   bonfire: () => bitmap(BONFIRE, false, { s: '#c0c0c0', o: '#f07820', y: '#f8c840', a: '#5a5048' }),
   estus: () => bitmap(ESTUS, false, { g: '#d0c8b0', o: '#f09030', y: '#ffd060' }),
-  bat: () => bitmap(BAT, false, { r: '#e02020' }),
   candle: () => bitmap(CANDLE, false, { o: '#f07820', y: '#e0b040', w: '#f4f0e0' }),
   wumpa: () => bitmap(WUMPA, false, { g: '#40a040', r: '#e8501a', y: '#f8a030' }),
   tnt: () => bitmap(TNT, false, { d: '#5a1a10', r: '#c82020', w: '#f4f0e0' }),
@@ -1062,7 +1059,6 @@ const MOTIFS = {
   longFallBoots: () => bitmap(LONG_FALL_BOOTS, false, { k: K, w: '#f4f4f4', b: '#1f6fd6', d: '#6a7078' }),
   lemon: () => bitmap(LEMON, false, { g: '#40a040', y: '#f8d030', l: '#fff1a8', d: '#a8700c' }),
   axe: () => bitmap(AXE, false, { s: '#c8ccd4', l: '#ffffff', d: '#7a7a86', h: '#c8963a' }),
-  dagger: () => bitmap(DAGGER, false, { h: '#b0682a', d: '#f0c860', s: '#c8ccd4', l: '#ffffff' }),
   holyWater: () => bitmap(HOLY_WATER, false, { c: '#8a5a1e', w: '#d8f0f0', b: '#3a8cff', l: '#c8e8ff' }),
   potRoast: () => bitmap(POT_ROAST, false, { r: '#b0682a', l: '#f0c860', d: '#8a5a1e', w: '#e8e4d8' }),
   coffin: () => bitmap(COFFIN, false, { w: '#f0c860', b: '#8a5a1e', y: '#f4f0e0' }),
