@@ -1106,6 +1106,21 @@ const scaled = (grid: Grid, s: number): Grid =>
   s === 1 ? grid : { ...grid, w: grid.w * s, h: grid.h * s, at: (x, y) => grid.at(Math.floor(x / s), Math.floor(y / s)) }
 
 /**
+ * A figure with at least `bare` bare rows above and below its ink, added where its own rows fall short. A band leaves
+ * one bare row outside its figure, half a cell of a bold figure, and a lace figure's veil ends on its ink: leaves,
+ * feathers, butterflies and hearts read as filling their band edge to edge, unlike arches with a bare row each side
+ * (render-critics, 2026-12-10). A tiled ground is woven edge to edge on purpose.
+ */
+const framed = (grid: Grid, bare: number): Grid => {
+  const isBare = (y: number): boolean => Array.from({ length: grid.w }, (_, x) => grid.at(x, y)).every(c => c === 0)
+  let [top, foot] = [0, 0]
+  while (top < bare && top < grid.h && isBare(top)) top++
+  while (foot < bare && foot < grid.h && isBare(grid.h - 1 - foot)) foot++
+  const [a, b] = grid.tile ? [0, 0] : [bare - top, bare - foot]
+  return a + b === 0 ? grid : { ...grid, h: grid.h + a + b, at: (x, y) => (y < a || y >= a + grid.h ? 0 : grid.at(x, y - a)) }
+}
+
+/**
  * A cloth's own style, fixed by its seed like its dyes: the weave its grain shows (`plain`, `twill` in diagonals or
  * `basket` in small squares), and whether its figures are woven fine or bold, each cell two threads wide.
  */
@@ -1155,7 +1170,9 @@ function bandsTo(seed: number, end: number): Band[] {
       out.push({ top, h, stripes })
       top += h
     } else {
-      const grid = scaled(figureOf(seed, i), styleOf(seed).scale)
+      const scale = styleOf(seed).scale
+      const sheer = LACE.has(motifOf(seed, i))
+      const grid = framed(scaled(figureOf(seed, i), scale), sheer ? scale : scale - 1)
       const h = (grid.h + 4) * CELL
       const gap = grid.tile ? 0 : 2 + Math.floor(r(0) * 5)
       const edge = (r(1) < 0.5 ? 3 : 2) as 2 | 3
@@ -1166,7 +1183,7 @@ function bandsTo(seed: number, end: number): Band[] {
           { y: 0, h: CELL, dye: edge },
           { y: h - CELL, h: CELL, dye: edge },
         ],
-        figure: { grid, y: 2 * CELL, gap, shift: Math.floor(r(2) * (grid.w + gap)) * CELL, sheer: LACE.has(motifOf(seed, i)) },
+        figure: { grid, y: 2 * CELL, gap, shift: Math.floor(r(2) * (grid.w + gap)) * CELL, sheer },
       })
       top += h
     }
