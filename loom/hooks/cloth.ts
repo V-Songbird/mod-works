@@ -547,15 +547,22 @@ function laceDiamond(r: number): Grid {
   }
 }
 
-/** Lace: scalloped arches outlined in the figure's dye, each over rings of eyelets. */
+/**
+ * Lace: arches outlined in the figure's dye, each a niche round a whole rose of eyelets with an accent at its heart.
+ * Arches cut at their diameter read as cut flat at the base, and closed or stood on bare jambs still did (render-critics,
+ * 2026-11-27 and 2026-12-10); so the jambs end in feet, with a bare row under them and one over the crown.
+ */
 function scallops(n: number): Grid {
   return {
-    w: 2 * n + 1,
-    h: n + 1,
-    at: (x, y) => {
+    w: 2 * n + 3,
+    h: 2 * n + 2,
+    at: (col, row) => {
+      const [x, y] = [col - 1, row - 1]
       const d = Math.hypot(x - n, y - n)
-      if (Math.abs(d - n) < 0.6) return 1
-      if (d < 1) return 2
+      if (y < 0 || y === 2 * n) return 0
+      if (y === 2 * n - 1) return Math.abs(x) <= 1 || Math.abs(x - 2 * n) <= 1 ? 1 : 0
+      if (y <= n ? Math.abs(d - n) < 0.6 : x === 0 || x === 2 * n) return 1
+      if (d < 0.5) return 2
       return d < n - 1.5 && open(Math.round(d)) ? 3 : 0
     },
   }
