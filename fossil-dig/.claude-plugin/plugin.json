@@ -1,0 +1,9 @@
+{
+  "name": "fossil-dig",
+  "version": "0.1.0",
+  "description": "A night dune behind the conversation in the desktop app: what you type uncovers a buried fossil, bigger ones take longer and can be rarer, and /fosiles opens your collection. The dig keeps across sessions and the sand slowly covers it again while you are away.",
+  "author": { "name": "Songbird" },
+  "license": "MIT",
+  "keywords": ["theme", "backdrop", "game", "collection", "mod", "claude-code"],
+  "types": "./types/index.d.ts"
+}

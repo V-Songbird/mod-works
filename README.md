@@ -49,6 +49,12 @@ A theme for the Claude desktop app. A loom hangs behind the conversation and wea
 
 [Read more](loom/README.md) · `/plugin install loom@mod-works`
 
+### fossil-dig: dig up fossils as you type
+
+A game behind the conversation in the Claude desktop app. A fossil lies buried in a night dune, and what you type uncovers it; bigger fossils take longer and can be rarer. `/fosiles` opens your collection. The dig carries over between sessions, and the sand slowly comes back while you are away.
+
+[Read more](fossil-dig/README.md) · `/plugin install fossil-dig@mod-works`
+
 ### decision-guard: a second look at a too-fast "yes"
 
 When Claude asks an important question in the desktop app and you click "yes" in under 5 seconds, it holds the reply, says what it would change and asks once more. Routine questions pass untouched.
@@ -68,7 +74,7 @@ If your project keeps task notes, it reminds Claude to update the note after 15 
 ## Requirements
 
 - Claude Code with mod support (tested on Claude Code 2.1.330 and later).
-- The panels and bars show in the Claude desktop app and in the terminal; loom's cloth and decision-guard need the desktop app, and in the terminal loom is a line under the prompt.
+- The panels and bars show in the Claude desktop app and in the terminal; loom's cloth, fossil-dig's dune and decision-guard need the desktop app, and in the terminal loom and fossil-dig are a line under the prompt.
 
 ## Make your own
 

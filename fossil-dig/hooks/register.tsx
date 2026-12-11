@@ -1,0 +1,397 @@
+// Fossil dig: a night dune behind the conversation in the desktop app. What the person types in the prompt box
+// uncovers a buried fossil, a bigger one taking longer; each fossil uncovered joins the collection, which /fosiles opens
+// in a pane. The dig and the collection keep across sessions in the store; while nobody types, the sand slowly covers
+// an unfinished fossil again. Only counts are kept, never what was typed. The terminal draws no backdrop, so there the
+// dig is a status line.
+import { atom, read, update } from 'claude-code'
+import type { EngineInterface, Register } from 'claude-code'
+
+import type { Collection, Dig, Rarity, Size, View } from '../types'
+import { FOSSILS, fossilOf, SIZES, RARITIES } from './catalog'
+import type { Fossil } from './catalog'
+import { charsOf, collect, collectionOf, dig, digOf, freshDig, rollFossil, shareAt, STEPS, stepOf } from './dig'
+import { artSvg, sceneSvg } from './scene'
+
+const PLUGIN = 'fossil-dig'
+const SCENE = 'dune'
+const PANE = 'fossil-dig'
+const COMMAND = 'fosiles'
+/** How often typed characters are added to the stored dig, and the burial looked at. */
+const TICK_MS = 2000
+/** How long an uncovered fossil lies whole on the sand before the next one is buried. */
+const FOUND_MS = 8000
+/** How many times a write that lost to another session's is tried again. */
+const TRIES = 4
+
+const EMPTY_VIEW: View = { dig: { fossil: FOSSILS[0]!.id, uncovered: 0, lastTypedAt: 0 }, collection: {} }
+
+const lang = atom({ plugin: 'fossil-dig', key: 'lang' } as const, 'en' as string)
+const isTerminal = atom({ plugin: 'fossil-dig', key: 'isTerminal' } as const, false)
+const isOn = atom({ plugin: 'fossil-dig', key: 'isOn' } as const, true)
+const pending = atom({ plugin: 'fossil-dig', key: 'pending' } as const, 0)
+const view = atom({ plugin: 'fossil-dig', key: 'view' } as const, EMPTY_VIEW, { shape: 'view-1' })
+const step = atom({ plugin: 'fossil-dig', key: 'step' } as const, -1)
+const found = atom({ plugin: 'fossil-dig', key: 'found' } as const, '')
+const finds = atom({ plugin: 'fossil-dig', key: 'finds' } as const, 0)
+
+/** What the mod says, by language. English is the complete base. */
+export const EN = {
+  description: 'Open your fossil collection; on or off shows or hides the dune',
+  title: 'Fossils',
+  alt: (size: string, pct: number) => `A night dune with a ${size} fossil, ${pct}% uncovered`,
+  altFound: (name: string) => `A night dune with a fossil just uncovered: ${name}`,
+  size: { small: 'small', medium: 'medium', large: 'large', colossal: 'colossal' } as Record<Size, string>,
+  rarity: { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary', absurd: 'Absurd' } as Record<Rarity, string>,
+  name: (f: Fossil): string => f.en,
+  count: (found: number, total: number) => `${found} of ${total} fossils found`,
+  digging: (size: string, pct: number) => `Digging a ${size} fossil: ${pct}% uncovered.`,
+  left: (sizes: string) => `Still buried: ${sizes}.`,
+  leftOf: (n: number, size: string) => `${n} ${size}`,
+  none: 'Nothing found yet: type to dig up your first fossil.',
+  times: (n: number) => (n === 1 ? 'found once' : `found ${n} times`),
+  status: (size: string, pct: number, found: number, total: number) => `Digging a ${size} fossil, ${pct}% · ${found}/${total} found`,
+  toast: (name: string, rarity: string) => `You uncovered a fossil: ${name} (${rarity}).`,
+  opened: 'Your fossil collection is open.',
+  notPlaced: 'Your fossil collection is ready, but this window has no room for a pane.',
+  on: 'The dune is back behind the conversation.',
+  off: 'The dune is hidden and the app’s own look is back. Your dig goes on.',
+  notDrawn: (reason: string) => `Saved. This window does not draw the backdrop: ${reason}`,
+  unknownArg: (arg: string) => `No such option: ${arg}. Use /fosiles, /fosiles on or /fosiles off.`,
+}
+
+export const ES: typeof EN = {
+  description: 'Abre tu colección de fósiles; on u off muestra u oculta la duna',
+  title: 'Fósiles',
+  alt: (size, pct) => `Una duna de noche con un fósil ${size}, ${pct}% descubierto`,
+  altFound: name => `Una duna de noche con un fósil recién descubierto: ${name}`,
+  size: { small: 'chico', medium: 'mediano', large: 'grande', colossal: 'colosal' },
+  rarity: { common: 'Común', rare: 'Raro', epic: 'Épico', legendary: 'Legendario', absurd: 'Absurdo' },
+  name: f => f.es,
+  count: (found, total) => `${found} de ${total} fósiles encontrados`,
+  digging: (size, pct) => `Excavando un fósil ${size}: ${pct}% descubierto.`,
+  left: sizes => `Aún enterrados: ${sizes}.`,
+  leftOf: (n, size) => `${n} ${size}${n === 1 ? '' : size.endsWith('l') ? 'es' : 's'}`,
+  none: 'Aún no encuentras nada: escribe para desenterrar tu primer fósil.',
+  times: n => (n === 1 ? 'encontrado una vez' : `encontrado ${n} veces`),
+  status: (size, pct, found, total) => `Excavando un fósil ${size}, ${pct}% · ${found}/${total} encontrados`,
+  toast: (name, rarity) => `Descubriste un fósil: ${name} (${rarity}).`,
+  opened: 'Tu colección de fósiles está abierta.',
+  notPlaced: 'Tu colección de fósiles está lista, pero esta ventana no tiene lugar para un panel.',
+  on: 'La duna volvió detrás de la conversación.',
+  off: 'La duna está oculta y vuelve el aspecto propio de la app. Tu excavación sigue.',
+  notDrawn: reason => `Guardado. Esta ventana no dibuja el fondo: ${reason}`,
+  unknownArg: arg => `No existe esa opción: ${arg}. Usa /fosiles, /fosiles on o /fosiles off.`,
+}
+
+/**
+ * Every language the mod speaks, by its ISO 639-1 code. To add one, write its table beside ES, typed `typeof EN`, and
+ * add it here.
+ */
+export const STRINGS: Record<string, typeof EN> = { en: EN, es: ES }
+
+/** The theme key each rarity is written in, in the collection. */
+const RARITY_COLOR: Record<Rarity, 'subtle' | 'suggestion' | 'merged' | 'warning' | 'success'> = {
+  common: 'subtle',
+  rare: 'suggestion',
+  epic: 'merged',
+  legendary: 'warning',
+  absurd: 'success',
+}
+
+const bare = (s: string): string => s.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase()
+
+/** The code in STRINGS a language value names: a BCP 47 tag such as "es-419", or a language's name, accents optional. */
+export const languageCodeOf = (v: unknown): string | undefined => {
+  if (typeof v !== 'string') return undefined
+  const t = bare(v)
+  const codes = Object.keys(STRINGS)
+  return codes.find(c => new RegExp(`^${c}(?:$|[-_])`).test(t) || [...codes, c].some(d => t.startsWith(bare(new Intl.DisplayNames([d], { type: 'language' }).of(c)!))))
+}
+
+/** Desktop's interface language (`locale` in its config.json) outside the terminal, else the `language` setting; English by default. */
+async function languageOf($: EngineInterface, surface: string | null): Promise<string> {
+  try {
+    if (surface === 'terminal') throw new Error('in the terminal')
+    const appData = await $.env.get('APPDATA')
+    const home = await $.env.get('HOME')
+    const config = appData ? `${appData}/Claude/config.json` : home ? `${home}/Library/Application Support/Claude/config.json` : ''
+    const locale: unknown = config && JSON.parse(String(await $.fs.read(config))).locale
+    if (typeof locale === 'string' && locale.trim()) return languageCodeOf(locale) ?? 'en'
+  } catch {}
+  try {
+    return languageCodeOf(await $.settings.read({ key: 'language' })) ?? 'en'
+  } catch {
+    return 'en'
+  }
+}
+
+const stringsOf = async ($: EngineInterface): Promise<typeof EN> => STRINGS[await read($, lang)] ?? EN
+const message = (err: unknown): string => (err instanceof Error ? err.message : String(err))
+const log = ($: EngineInterface) => (err: unknown) => $.ui.log(`${PLUGIN}: ${message(err)}`, { to: 'debug' })
+
+/** A small seeded generator, so which fossil is buried next follows the clock and tests can pin it. */
+function randomFrom(seed: number): () => number {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+const rollAt = (now: number, c: Collection): (() => Fossil) => {
+  const r = randomFrom(now + Object.values(c).reduce((s, e) => s + e.count, 0))
+  return () => rollFossil(r(), r())
+}
+
+/**
+ * Changes one stored value with `change`, from what the store holds now: another session may write it at the same
+ * time, so a write that lost is read and tried again.
+ */
+async function change<T>($: EngineInterface, key: string, parse: (v: unknown) => T, fn: (v: T) => T): Promise<T> {
+  for (let i = 0; i < TRIES; i++) {
+    const { value, version } = await $.store.get(key, { isVersioned: true })
+    const next = fn(parse(value))
+    const { isSet } = await $.store.set(key, next, { ifVersion: version })
+    if (isSet) return next
+  }
+  throw new Error(`${key}: another session kept writing it`)
+}
+
+/** The stored dig, or a fresh one when none is stored or this version cannot read it. */
+const digOrFresh = (now: number) => (v: unknown): Dig => digOf(v) ?? freshDig(rollAt(now, {})(), now)
+
+/** Reads the dig and the collection from the store; buries a first fossil when there is none. */
+async function load($: EngineInterface): Promise<View> {
+  const now = await $.clock.now()
+  const collection = collectionOf(await $.store.get('collection'))
+  const d = digOf(await $.store.get('dig')) ?? (await change($, 'dig', v => digOf(v) ?? freshDig(rollAt(now, collection)(), now), x => x))
+  return await update($, view, () => ({ dig: d, collection }))
+}
+
+/** Redraws the backdrop and the terminal's line when the uncovered share has moved a step. */
+async function redraw($: EngineInterface, force = false): Promise<void> {
+  const [v, p, s] = await Promise.all([read($, view), read($, pending), read($, step)])
+  const now = await $.clock.now()
+  const next = stepOf(shareAt(v.dig, p, now))
+  if (!force && next === s) return
+  await update($, step, () => next)
+  $.ui.invalidate('ui.render')
+  await showStatus($)
+}
+
+/** The terminal's whole view of the dig; on Desktop the dune says it. */
+async function showStatus($: EngineInterface): Promise<void> {
+  if (!(await read($, isTerminal))) return
+  const S = await stringsOf($)
+  const [v, p] = await Promise.all([read($, view), read($, pending)])
+  const f = fossilOf(v.dig.fossil)!
+  const pct = Math.floor(shareAt(v.dig, p, await $.clock.now()) * 100)
+  $.ui.status(S.status(S.size[f.size], pct, Object.keys(v.collection).length, FOSSILS.length))
+}
+
+/** Characters typed in this session: kept until the next tick adds them to the stored dig. */
+async function typed($: EngineInterface, n: number): Promise<void> {
+  await update($, pending, p => p + n)
+  await redraw($)
+}
+
+/** Adds this session's typed characters to the stored dig; a fossil they uncover joins the collection. */
+/** True while a flush runs: a tick that comes during a slow store write must not add the same characters twice. */
+let isFlushing = false
+
+async function flush($: EngineInterface): Promise<void> {
+  if (isFlushing) return
+  isFlushing = true
+  try {
+    await flushOnce($)
+  } finally {
+    isFlushing = false
+  }
+}
+
+async function flushOnce($: EngineInterface): Promise<void> {
+  const chars = await read($, pending)
+  if (chars <= 0) return
+  const now = await $.clock.now()
+  const collection = collectionOf(await $.store.get('collection'))
+  let uncovered: Fossil | undefined
+  const d = await change($, 'dig', digOrFresh(now), was => {
+    const r = dig(was, chars, now, rollAt(now, collection))
+    uncovered = r.found
+    return r.dig
+  })
+  await update($, pending, p => Math.max(0, p - chars))
+  let c = collection
+  if (uncovered) {
+    const f = uncovered
+    c = await change($, 'collection', collectionOf, was => collect(was, f, now))
+  }
+  await update($, view, () => ({ dig: d, collection: c }))
+  if (uncovered) await show($, uncovered)
+  await redraw($, Boolean(uncovered))
+}
+
+/** A fossil just uncovered: a toast, and the fossil lying whole on the sand for a few seconds. */
+async function show($: EngineInterface, f: Fossil): Promise<void> {
+  const S = await stringsOf($)
+  $.ui.toast(S.toast(S.name(f), S.rarity[f.rarity]))
+  const id = await update($, finds, n => n + 1)
+  await update($, found, () => f.id)
+  $.ui.invalidate('ui.render')
+  $.clock.after(FOUND_MS, () => {
+    read($, finds)
+      .then(async n => {
+        if (n !== id) return
+        await update($, found, () => '')
+        $.ui.invalidate('ui.render')
+      })
+      .catch(log($))
+  })
+}
+
+async function setTheme($: EngineInterface) {
+  // A thick glass keeps the conversation readable over the dark sand; the panels keep their own color.
+  return await $.theme.set({ backdrop: { scene: SCENE, glass: { blur: 8, opacity: 0.85 } } })
+}
+
+async function start($: EngineInterface, surface: string | null): Promise<void> {
+  const language = await languageOf($, surface)
+  await update($, lang, () => language)
+  await update($, isTerminal, () => surface === 'terminal')
+  const prefs: unknown = await $.store.get('prefs')
+  const on = !(prefs && typeof prefs === 'object' && (prefs as { isOn?: unknown }).isOn === false)
+  await update($, isOn, () => on)
+  await load($)
+  if (on) await setTheme($)
+  await redraw($, true)
+}
+
+async function command($: EngineInterface, args: string): Promise<string> {
+  const S = await stringsOf($)
+  const word = args.trim().toLowerCase()
+  if (word === '') {
+    const { isPlaced } = await $.ui.open({ id: PANE, title: S.title })
+    return isPlaced ? S.opened : S.notPlaced
+  }
+  if (word === 'on' || word === 'off') {
+    const on = word === 'on'
+    await update($, isOn, () => on)
+    await $.store.set('prefs', { isOn: on })
+    if (!on) {
+      await $.theme.clear()
+      return S.off
+    }
+    const r = await setTheme($)
+    return r.isDrawn ? S.on : S.notDrawn(r.reason)
+  }
+  return S.unknownArg(args.trim())
+}
+
+/** The collection, by size and then rarity: each fossil found with its drawing, the others as empty places. */
+const ORDER = [...FOSSILS].sort((a, b) => SIZES.indexOf(a.size) - SIZES.indexOf(b.size) || RARITIES.indexOf(a.rarity) - RARITIES.indexOf(b.rarity))
+
+export const register: Register = on => {
+  on('session.start', async ($, e, next) => {
+    const r = await next(e)
+    try {
+      await start($, e.surface)
+    } catch (err) {
+      log($)(err)
+    }
+    // On its own, so a fault in the start still leaves the person `/fosiles off`.
+    try {
+      const S = await stringsOf($)
+      await $.command.register({ name: COMMAND, description: S.description, argumentHint: 'on|off' })
+    } catch (err) {
+      log($)(err)
+    }
+    $.clock.every(TICK_MS, () => {
+      flush($)
+        .then(() => redraw($))
+        .catch(log($))
+    })
+    return r
+  })
+
+  // A window that attaches later gets the theme that stands; setting it again there covers an engine that does not hand it on.
+  on('session.attach', async ($, e, next) => {
+    const r = await next(e)
+    try {
+      if (e.surface !== 'desktop') return r
+      const language = await languageOf($, e.surface)
+      await update($, lang, () => language)
+      // Another window may have dug meanwhile: the dune shows the dig as it is stored now.
+      await load($)
+      await redraw($, true)
+      if (await read($, isOn)) await setTheme($)
+    } catch (err) {
+      log($)(err)
+    }
+    return r
+  })
+
+  // The count is taken beside the edit, never in its way: the key lands at once.
+  on('prompt.edit', ($, e, next) => {
+    const n = charsOf(e.inputText)
+    if (n > 0) void typed($, n).catch(log($))
+    return next(e)
+  })
+
+  on('ui.render', { component: 'Backdrop' }, async ($, e, next) => {
+    if (e.surface !== 'desktop' && e.surface !== 'mobile') return next(e)
+    if (e.props.plugin !== PLUGIN || e.props.scene !== SCENE) return next(e)
+    const ui = $.ui.resolve(e)
+    if (!('Svg' in ui)) return next(e)
+    const [v, p, justFound, S] = await Promise.all([read($, view), read($, pending), read($, found), stringsOf($)])
+    const shown = justFound ? fossilOf(justFound) : undefined
+    if (shown) return <ui.Svg source={sceneSvg(shown, 1, true)} alt={S.altFound(S.name(shown))} />
+    const f = fossilOf(v.dig.fossil)!
+    const share = shareAt(v.dig, p, await $.clock.now())
+    // Drawn at the step, so the picture changes only when the step moves.
+    const at = stepOf(share) / STEPS
+    return <ui.Svg source={sceneSvg(f, at, false)} alt={S.alt(S.size[f.size], Math.floor(share * 100))} />
+  }).catch(($, e, next) => next(e))
+
+  on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
+    const ui = $.ui.resolve(e)
+    const { Box, Text } = ui
+    const S = await stringsOf($)
+    const [v, p] = await Promise.all([read($, view), read($, pending)])
+    const f = fossilOf(v.dig.fossil)!
+    const pct = Math.floor(shareAt(v.dig, p, await $.clock.now()) * 100)
+    const total = Object.keys(v.collection).length
+    // What is still buried, by size, so the pane shows the hunt without a row for each fossil not found.
+    const left = SIZES.map(z => [z, FOSSILS.filter(x => x.size === z && !v.collection[x.id]).length] as const)
+      .filter(([, n]) => n > 0)
+      .map(([z, n]) => S.leftOf(n, S.size[z]))
+      .join(' · ')
+    return (
+      <Box flexDirection="column" rowGap="sm">
+        <Text bold>{S.count(total, FOSSILS.length)}</Text>
+        <Text color="subtle">{S.digging(S.size[f.size], pct)}</Text>
+        {total === 0 ? <Text color="subtle">{S.none}</Text> : null}
+        {ORDER.filter(x => v.collection[x.id]).map(x => (
+          <Box key={x.id} flexDirection="row" columnGap="sm" alignItems="center">
+            {'Svg' in ui ? <ui.Svg source={artSvg(x)} alt={S.name(x)} width={66} height={36} /> : null}
+            <Box flexDirection="column" minWidth={0} flexShrink={1}>
+              <Text wrap="truncate-end">{S.name(x)}</Text>
+              <Text size="footnote" color={RARITY_COLOR[x.rarity]}>{`${S.rarity[x.rarity]} · ${S.size[x.size]} · ${S.times(v.collection[x.id]!.count)}`}</Text>
+            </Box>
+          </Box>
+        ))}
+        {left ? <Text size="footnote" color="subtle">{S.left(left)}</Text> : null}
+      </Box>
+    )
+  })
+
+  on('command.run', { command: COMMAND }, async ($, e) => {
+    try {
+      return { text: await command($, e.args) }
+    } catch (err) {
+      return { text: message(err) }
+    }
+  })
+}
