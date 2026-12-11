@@ -34,14 +34,14 @@ export const VIEW_W = 1600
 export const VIEW_H = 1000
 /**
  * One thread's pitch in viewBox units: each tool call brings this much of the design into view. It is one and a half
- * cells, so the cloth fills 1.5 times as fast as a thread a cell (owner, 2026-11-26) while the figures keep their size.
+ * cells, so the cloth fills 1.5 times as fast as a thread a cell while the figures keep their size.
  */
 export const PITCH = 6
 /** The side of one cell of the design, in viewBox units: about 4 points. */
 const CELL = 4
 /**
  * The cloth hangs centred in the window and grows up and down alike, as a box of the window's full height with 10%
- * padding above and below would: at most the middle 80% (owner's sketch, 2026-11-26). It fills that box before any of
+ * padding above and below would: at most the middle 80%. It fills that box before any of
  * it runs up out of sight.
  */
 export const PAD = 100
@@ -49,7 +49,7 @@ export const MAX_ROWS = Math.floor((VIEW_H - 2 * PAD) / PITCH)
 /**
  * The heading: rows of the design woven before the first thread, as a loom starts its cloth, so a new session shows a
  * band of its theme and the shader's loose weft has dyes to mirror. With no heading a new session's weft read one
- * bare warp end, a single color (owner's screenshot, 2026-11-26). Seven rows hold the design's whole first band.
+ * bare warp end, a single color. Seven rows hold the design's whole first band.
  */
 export const HEADING = 7
 /** One warp end every this many units, the cloth's own fine sett. */
@@ -57,7 +57,7 @@ export const WARP_PITCH = 4
 /**
  * Bare warp runs this far past the cloth, below the fell and above its top alike, out into the window's margins, and
  * has faded by its end, never past the window's edge, as `loom.ts` holds it. No wood: the warp simply fades. Kept out
- * of the margins it hardly showed (owner's screenshot, 2026-11-26).
+ * of the margins it hardly showed.
  */
 export const WARP_RUN = 300
 export const WARP_END = VIEW_H
@@ -265,7 +265,7 @@ const hueGap = (a: number, b: number): number => {
 }
 /**
  * The harmony rule: two colored dyes go together when their hues are analogous (within 45°) or about opposite (150° to
- * 210°); anything between clashes, as a navy ground did with a red figure (owner, 2026-11-26).
+ * 210°); anything between clashes, as a navy ground did with a red figure.
  */
 export const clashes = (x: Lch, y: Lch): boolean => x[1] > NEUTRAL && y[1] > NEUTRAL && hueGap(x[2], y[2]) > 45 && hueGap(x[2], y[2]) < 150
 
@@ -280,7 +280,7 @@ const standOff = (dye: string, ground: string, min: number): string => liftOff(d
  * ground, which covers the most, stays calm (at most 0.08 in light) and the figures carry the color (at most 0.14).
  * Where the ground clashes with a figure or the accent, the ground turns all but neutral, since a neutral sits with
  * any hue. By lamplight the ground is a deep, low tone (lightness 0.27, chroma at most 0.035, or neutral where its
- * hue is a cream, linen or gold, which goes olive or khaki that dark: render-critics, 2026-12-10) and the figures are lit
+ * hue is a cream, linen or gold, which goes olive or khaki that dark) and the figures are lit
  * (lightness at least 0.74), so the dark cloth is never muddy. Each figure then stands at least 2.5 from its ground,
  * the second stripe 1.5.
  */
@@ -399,7 +399,7 @@ export function paletteIndexOf(seed: number): number {
 
 /**
  * The window's ground by lamplight: a neutral near-black with a hint of the cloth's ground, the same as the app's
- * lowest surface. A fixed blue-black sat badly beside a red cloth (owner, 2026-11-26).
+ * lowest surface. A fixed blue-black sat badly beside a red cloth.
  */
 export const NIGHT = '#171717'
 export const NIGHT_TINT = 0.08
@@ -535,7 +535,7 @@ function birds(seed: number, band: number): Grid {
 
 /**
  * Whether ring `k` of a lace net is open: rings two cells wide between threads one cell wide. Eyelets a cell apart
- * read as grey static woven fine and as a checkerboard woven bold (render-critic, 2026-11-26).
+ * read as grey static woven fine and as a checkerboard woven bold.
  */
 const open = (k: number): boolean => k % 3 !== 0
 
@@ -553,10 +553,10 @@ function laceDiamond(r: number): Grid {
 
 /**
  * Lace: arches outlined in the figure's dye, each a niche round a whole rose of eyelets with an accent at its heart.
- * Arches cut at their diameter read as cut flat at the base, and closed or stood on bare jambs still did (render-critics,
- * 2026-11-27 and 2026-12-10); so the jambs end in feet, with a bare row under them and one over the crown. The rose
- * keeps one size in every arch: grown with the arch, it crowded the large arch's shoulders (render-critics, 2026-12-10).
- * Below n = 5 woven bold, or n = 6 woven fine, that rose crowds the legs (render-critics, 2026-12-10), so no arch is
+ * Arches cut at their diameter read as cut flat at the base, and closed or stood on bare jambs still did;
+ * so the jambs end in feet, with a bare row under them and one over the crown. The rose
+ * keeps one size in every arch: grown with the arch, it crowded the large arch's shoulders.
+ * Below n = 5 woven bold, or n = 6 woven fine, that rose crowds the legs, so no arch is
  * drawn smaller.
  */
 function scallops(n: number): Grid {
@@ -653,11 +653,10 @@ const EGG = ['..ooo..', '.o#ooo.', 'oooo#oo', 'o#ooooo', 'ooo#ooo', 'ooooo#o', '
 
 const HEART = ['.##.##.', '#o#####', '#######', '.#####.', '..###..', '...#...']
 const FLAME = ['...#...', '...##..', '..###..', '.##o##.', '.#ooo#.', '##ooo##', '##ooo##', '.#ooo#.', '..###..']
-// The star is rimmed in the dark outline: bare yellow on Kirby's pale pink lost its edge by daylight (render-critic,
-// 2026-11-26).
+// The star is rimmed in the dark outline: bare yellow on Kirby's pale pink lost its edge by daylight.
 const STAR5 = ['.....k.....', '....k#k....', '....k#k....', '.kkk###kkk.', 'k#########k', '.k###o###k.', '..k#####k..', '..k##k##k..', '.k##k.k##k.', 'k##k...k##k', '.kk.....kk.']
 
-// A game's own items and symbols as pixel art, each in its own colors (owner, 2026-11-26): drawn here from scratch,
+// A game's own items and symbols as pixel art, each in its own colors: drawn here from scratch,
 // never a character, a logo or a sprite taken from the game. `k` is a dark outline.
 const K = '#1c1a22'
 const GOLD = { y: '#f2c230', l: '#fff1a8', d: '#a8700c' }
@@ -816,7 +815,7 @@ function blocks(seed: number, band: number): Grid {
 
 /**
  * A fan of rays under an arch, an accent at its hub: a deco sunburst. Drawn out as lace it read as scattered bars or
- * a pillar under a dome at every size tried, so lace has no fan (render-critic, 2026-11-26).
+ * a pillar under a dome at every size tried, so lace has no fan.
  */
 function sunburst(r: number): Grid {
   return {
@@ -1088,15 +1087,15 @@ const MOTIFS = {
 export type Motif = keyof typeof MOTIFS
 export const MOTIF_NAMES = Object.keys(MOTIFS) as Motif[]
 /**
- * The lace figures. Lace is see-through (owner, 2026-11-26): its holes are open to the window, and the net between
+ * The lace figures. Lace is see-through: its holes are open to the window, and the net between
  * its threads is a veil of the cloth's mid shade (`k3`), not solid cloth. A veil of the ground dye matched a pale
- * window, so holes and net read alike, as grey static (render-critic, 2026-11-26).
+ * window, so holes and net read alike, as grey static.
  */
 export const LACE: ReadonlySet<Motif> = new Set(['laceDiamond', 'scallops', 'hemstitch', 'bobbinet', 'tulle', 'laceHeart', 'laceStar', 'laceFlower', 'laceLeaf', 'laceButterfly'])
 /**
  * How much of the mid shade a lace band's net keeps. The one warp end crossing each hole is the bare warp of the
  * margins, as wide and as sheer, so a hole reads as the same window the warp runs out into: a flat hole, bare or
- * tinted, read as cream or grey yarn in light mode (render-critic, 2026-11-27).
+ * tinted, read as cream or grey yarn in light mode.
  */
 const SHEER = 0.8
 const HOLE_WARP = 'stroke-width="1.5" opacity="0.8"'
@@ -1108,8 +1107,8 @@ const scaled = (grid: Grid, s: number): Grid =>
 /**
  * A figure with at least `bare` bare rows above and below its ink, added where its own rows fall short. A band leaves
  * one bare row outside its figure, half a cell of a bold figure, and a lace figure's veil ends on its ink: leaves,
- * feathers, butterflies and hearts read as filling their band edge to edge, unlike arches with a bare row each side
- * (render-critics, 2026-12-10). A tiled ground is woven edge to edge on purpose. `lead` counts the rows added above.
+ * feathers, butterflies and hearts read as filling their band edge to edge, unlike arches with a bare row each side.
+ * A tiled ground is woven edge to edge on purpose. `lead` counts the rows added above.
  */
 const framed = (grid: Grid, bare: number): Grid & { lead: number } => {
   const isBare = (y: number): boolean => Array.from({ length: grid.w }, (_, x) => grid.at(x, y)).every(c => c === 0)
@@ -1131,7 +1130,7 @@ export function styleOf(seed: number): { weave: 'plain' | 'twill' | 'basket'; sc
 
 /**
  * The figure of a band: a seeded pick from its theme's figures only, with the sizes and thicknesses drawn too. The
- * cloth opens with the theme's first figure, its signature, and no figure is woven twice in a row (owner, 2026-12-10):
+ * cloth opens with the theme's first figure, its signature, and no figure is woven twice in a row:
  * each figure band steps from the one before it by 1 to n - 1 places, so it draws evenly from every other figure.
  */
 export function motifOf(seed: number, band: number): Motif {
@@ -1173,7 +1172,7 @@ function bandsTo(seed: number, end: number): Band[] {
       const scale = styleOf(seed).scale
       const sheer = LACE.has(motifOf(seed, i))
       // As many bare rows at fine scale as at bold: one row a side, half a bold one, left fine hearts, butterflies,
-      // stars and lace leaves filling their band edge to edge (render-critic, 2026-12-11).
+      // stars and lace leaves filling their band edge to edge.
       const grid = framed(scaled(figureOf(seed, i), scale), sheer ? 2 : 1)
       const h = (grid.h + 4) * CELL
       const gap = grid.tile ? 0 : 2 + Math.floor(r(0) * 5)
@@ -1219,7 +1218,7 @@ function figurePattern(id: string, grid: Grid, gap: number, x: number, y: number
   const w = (grid.w + gap) * CELL
   const h = grid.h * CELL
   // The veil is one shape, the whole repeat less its holes: abutting see-through runs drew a seam between rows, which
-  // read as a faint rectangle behind each figure (render-critic, 2026-11-26).
+  // read as a faint rectangle behind each figure.
   const veil = sheer ? `<path class="k3" fill-opacity="${SHEER}" fill-rule="evenodd" d="M0 0h${w}v${h}h${-w}z${holes}"/>` : ''
   if (warp) rects += `<path class="w" ${HOLE_WARP} d="${warp}"/>`
   return `<pattern id="${id}" x="${n(x)}" y="${n(y)}" width="${w}" height="${h}" patternUnits="userSpaceOnUse">${veil}${rects}</pattern>`
@@ -1266,16 +1265,16 @@ export function marksOf(seed: number, w: Woven, loose = 0): Mark[] {
       return b > a ? [at(a), b - a] : undefined
     }
     const bands = bandsTo(seed, to)
-    // A figure the window's top cuts is gone with its first row: a cut figure there read as stumps (render-critic,
-    // 2026-11-26). At the fell a figure shows once half its rows are in, then grows a whole cell at a time, as on a loom:
-    // kept back until whole, a bold figure left up to a tenth of the cloth bare at its foot (render-critic, 2026-12-10),
-    // its first few rows alone read as specks and stubs (render-critic; owner, 2026-12-11), and a bold cell cut in half
-    // made half hearts read as lips or blobs (render-critics, 2026-12-10).
+    // A figure the window's top cuts is gone with its first row: a cut figure there read as stumps.
+    // At the fell a figure shows once half its rows are in, then grows a whole cell at a time, as on a loom:
+    // kept back until whole, a bold figure left up to a tenth of the cloth bare at its foot,
+    // its first few rows alone read as specks and stubs, and a bold cell cut in half
+    // made half hearts read as lips or blobs.
     const rowsOf = (band: Band): number => {
       const f = band.figure
       if (!f || band.top + f.y < from) return 0
       // Half its rows count in whole cells too: rounded alone, the cut kept a bold figure back a cell longer and left a
-      // band's foot bare again (render-critics, 2026-12-11).
+      // band's foot bare again.
       const whole = (rows: number): number => (rows < f.grid.h && rows > f.lead ? rows - ((rows - f.lead) % f.cell) : rows)
       const rows = whole(Math.min(f.grid.h, Math.floor((to - band.top - f.y) / CELL)))
       return rows >= whole(Math.ceil(f.grid.h / 2)) ? rows : 0
@@ -1327,8 +1326,7 @@ export function marksOf(seed: number, w: Woven, loose = 0): Mark[] {
   return marks
 }
 
-// The bare warp is spun in the cloth's mid shade (`k3`): in its ground dye it all but matched the window behind it
-// (owner's screenshot, 2026-11-26).
+// The bare warp is spun in the cloth's mid shade (`k3`): in its ground dye it all but matched the window behind it.
 const css = (d: Omit<Dyes, 'g'>): string =>
   `.w{stroke:${d.k3}}.s0{stop-color:${d.k3};stop-opacity:0}.s1{stop-color:${d.k3}}` +
   `.k0{fill:${d.k0}}.k1{fill:${d.k1}}.k2{fill:${d.k2}}.k3{fill:${d.k3}}`
@@ -1340,8 +1338,8 @@ const n2 = (v: number): string => (Math.round(v * 100) / 100).toString()
  * The fine weave over the cloth, by its style, small enough to read as fabric, not as bricks. Plain: warp-faced ribs,
  * one lit end two units wide on each warp end and a shaded one between, so the grain runs up and down like the warp
  * above and below the cloth and the warp in the figures' holes. Lit and shaded floats of equal size read as an image
- * editor's transparency checker (render-critic, 2026-11-26); unbroken weft rows a unit apart read as a smooth screen-door
- * mesh at 0.945 pixels a unit, and two-unit weft rows read as scanlines (render-critic, 2026-11-27). A tile of 4 keeps
+ * editor's transparency checker; unbroken weft rows a unit apart read as a smooth screen-door
+ * mesh at 0.945 pixels a unit, and two-unit weft rows read as scanlines. A tile of 4 keeps
  * one lit and one shaded end in every pair of ink samples two units apart (`inks` in `loom.ts`). Twill: the floats step one
  * thread a row, so the grain runs in fine diagonals. Basket: pairs of threads cross pairs, so it shows small squares,
  * lying one way and then the other.
@@ -1355,9 +1353,9 @@ const GRAIN = {
     `<path d="M-1 1L1 -1M0 4L4 0M3 5L5 3" stroke="#fff" stroke-width="1.1" opacity="0.16"/>` +
     `<path d="M-1 3L3 -1M1 5L5 1" stroke="#000" stroke-width="0.6" opacity="0.14"/></pattern>`,
   // Basket's pairs lie in squares of 4 units, about 4 pixels: thin bars and lines between them merged into a flat grey
-  // mesh, read as a smooth or blurred weave (owner's screenshot, 2026-11-26). So each square is lit or shaded whole and
+  // mesh, read as a smooth or blurred weave. So each square is lit or shaded whole and
   // its two threads are crowns inside it, split by a dark line along them. Shaded at 0.16 the squares read as a
-  // transparency checker on pale stripes (render-critic, 2026-11-26): the shade is light and the threads carry each
+  // transparency checker on pale stripes: the shade is light and the threads carry each
   // square's direction.
   basket:
     `<pattern id="g-rain" width="8" height="8" patternUnits="userSpaceOnUse">` +

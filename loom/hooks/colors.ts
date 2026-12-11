@@ -1,6 +1,6 @@
 // The app's own colors from the cloth's dyes, so the window wears the loom, not the backdrop alone. The grays of every
 // surface take only a hint of the cloth's ground, close together, as paper on paper: a stronger tint turned a red
-// cloth's whole app brown (owner, 2026-11-26). The accent, and with it the code's keywords, is the cloth's most
+// cloth's whole app brown. The accent, and with it the code's keywords, is the cloth's most
 // saturated dye. Danger, success and warning stay the app's own, so red still means danger.
 import type { ThemeColors } from 'claude-code'
 
@@ -22,7 +22,7 @@ export const colorsOf = (seed: number): ThemeColors | undefined => colorsFor(dye
 /** The app's colors for a cloth's dyes, or undefined where Desktop would refuse them. */
 export function colorsFor({ light, dark }: ReturnType<typeof dyesOf>): ThemeColors | undefined {
   // Light grays take the cloth's hue at a paper's lightness and a hint of chroma. Blending a dark ground into a fixed
-  // cream left every cloth's app the same cream: a navy cloth sat on warm paper (owner's screenshot, 2026-11-26). A
+  // cream left every cloth's app the same cream: a navy cloth sat on warm paper. A
   // near-gray ground lends the hue of the cloth's brightest dye instead.
   const ground = lchOf(light.k0)
   const hue = ground[1] >= 0.012 ? ground[2] : lchOf(vivid([light.k1, light.k2, light.k3]))[2]

@@ -2,7 +2,7 @@
 
 **Small add-ons that make Claude Code show you more: your usage, your Git, your agents, and a theme that weaves while Claude works.**
 
-Claude Code lets you add your own panels, bars and themes. They are called **mods**. Each one here is free, installs with two lines and can be turned off any time. All of them were built and checked with [Mod Kit](https://github.com/V-Songbird/mod-kit), so they look like part of the app in light and dark mode.
+Claude Code lets you add your own panels, bars and themes. They are called **mods**. Each one here is free, installs with two lines, can be turned off any time and looks like part of the app in light and dark mode.
 
 ## Try one in a minute
 
@@ -59,11 +59,11 @@ When Claude asks an important question in the desktop app and you click "yes" in
 
 ### task-note-keeper: keep your task notes current
 
-If your project keeps task notes in `docs/tasks/`, it reminds Claude to update the note after 15 edits without one. It draws nothing and never calls a model.
+If your project keeps task notes, it reminds Claude to update the note after 15 edits without one. It draws nothing and never calls a model.
 
 [Read more](task-note-keeper/README.md) · `/plugin install task-note-keeper@mod-works`
 
-*The pictures are drawn by Mod Kit's Desktop preview from each mod's own code, in light and dark mode. The real app can differ slightly by version.*
+*The pictures show each mod in light and dark mode. The real app can differ slightly by version.*
 
 ## Requirements
 
@@ -72,15 +72,12 @@ If your project keeps task notes in `docs/tasks/`, it reminds Claude to update t
 
 ## Make your own
 
-Every mod here started as a sentence to Claude, with [Mod Kit](https://github.com/V-Songbird/mod-kit) installed so it used the app's real colors, spacing and controls. Install it and describe what you want:
+With [Mod Kit](https://github.com/V-Songbird/mod-kit) installed, Claude builds a mod from a sentence, using the app's real colors, spacing and controls. Install it and describe what you want:
 
 ```text
 /plugin marketplace add V-Songbird/mod-kit
 /plugin install mod-kit@mod-kit
 ```
-
-How each mod here was built, and the app quirks they uncovered: [Built with Mod Kit](https://github.com/V-Songbird/mod-kit/blob/main/docs/knowledge/examples.md).
-
 ## License
 
-MIT, in [LICENSE](LICENSE). Each mod carries its own copy. `usage-ribbon` also keeps the copyright notice of the project it started from.
+MIT, in [LICENSE](LICENSE). Each mod carries its own copy.

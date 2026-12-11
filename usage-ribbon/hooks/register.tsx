@@ -6,7 +6,7 @@ import type { CacheFacts, EffortFacts, Window } from '../types'
 // A text band above the prompt, in Desktop's interface language (English unless Spanish is set), on the app's own background. Shows how
 // much of each usage window the plan reports is left, 7-day first, then 5-hour, then a
 // gateway's spend window. Only reported windows show: a plan with no 5-hour window
-// (Ultra, 2026-11-03) gets the 7-day meter alone. Each meter takes the app's own
+// gets the 7-day meter alone. Each meter takes the app's own
 // usage-meter scale: blue, orange from 75% used, red from 90%.
 // Figures stay muted until the red step, as in the app.
 //
@@ -34,14 +34,14 @@ const EMPTY = 'promptBorder'
 /** The app meter's own fill (`--cds-fill-accent`). */
 const BLUE = 'rate_limit_fill'
 // No theme key reaches the meter's warning and danger fills (`--cds-fill-warning`, `--cds-fill-danger`),
-// which Desktop draws the same in light and dark; so their values, by the owner's leave (2026-11-02).
+// which Desktop draws the same in light and dark; so their values.
 const ORANGE_FILL = '#fab219'
 const RED_FILL = '#d03b3b'
 const RED = 'error'
 
 const CELLS = 10
-/** The meter's height on graphical surfaces, in lines: 6 px on Desktop (0.3 of a 20 px line), seen on 5.11492.
- *  The session panel's native bar is 4 px; the owner kept 6 px as the standard (2026-11-14). */
+/** The meter's height on graphical surfaces, in lines: 6 px on Desktop (0.3 of a 20 px line).
+ *  The session panel's native bar is 4 px; 6 px is kept as the standard. */
 const THIN = 0.3
 const TIGHT_CELLS = 6
 /** One row needs about 78 columns for two windows; under that, each window stacks. */
@@ -82,7 +82,7 @@ const COMPACT_MARK = '⇊'
 const AUTO_OFF = '○'
 const AUTO_ON = '◉'
 /** The terminal's extra cue: blue while on. `suggestion` is a typed text key; `rate_limit_fill` is an untyped
- *  fill key, allowed in this file for the meter fill (`scripts/mod-colors.allow.json`), and draws as a fill (OBS, 2026-11-04). */
+ *  fill key, used in this file for the meter fill, and draws as a fill. */
 const AUTO_BLUE = 'suggestion'
 
 const windows = atom({ plugin: 'usage-ribbon', key: 'windows' } as const, [] as Window[])
@@ -103,8 +103,8 @@ export const parseLevels = (hint: string | undefined): string[] | null => {
 }
 
 /**
- * Windows turns Alt+1..Alt+5 into the old console glyphs 1..5 before Desktop sees them, with no key attached
- * (observed 2026-11-07); a terminal that sends Alt as meta gives the digit itself.
+ * Windows turns Alt+1..Alt+5 into the old console glyphs 1..5 before Desktop sees them, with no key attached;
+ * a terminal that sends Alt as meta gives the digit itself.
  */
 const ALT_GLYPHS = ['☺', '☻', '♥', '♦', '♣']
 
@@ -410,7 +410,7 @@ export const register: Register = on => {
     const s = await stringsOf($)
     const c = cacheText(await read($, cache), now)
 
-    // Desktop's real width is not the column count it reports (2026-11-08: a band about 60 columns wide stacked
+    // Desktop's real width is not the column count it reports (a band about 60 columns wide stacked
     // as if under 42), so there one wrapping row lets the surface's own layout move each block to the next line
     // only when it does not fit. The terminal's count is exact, so it keeps its stacked shapes.
     const columns = e.props.bodyColumns ?? e.viewport?.columns ?? 100
@@ -494,7 +494,7 @@ export const register: Register = on => {
 
     // Always there: -- until a request has started the cache's hour.
     const time = <Text {...tone(c?.col)} tabular>{c ? c.time : '--'}</Text>
-    // The auto-compact switch: blue when on, dim when off (the owner's choice, 2026-11-04). No `label`:
+    // The auto-compact switch: blue when on, dim when off. No `label`:
     // Desktop draws a label in place of the children. Desktop's native button also ignores the Text
     // child's color, so there the Button's own `dimColor` is the state cue: dim off, full ink on.
     const isAuto = await read($, autoCompact)
@@ -553,7 +553,7 @@ export const register: Register = on => {
 
     const effortBox = await effortControl()
     // At the right end of the row when it fits there, else wrapped to a row of its own, still at the right.
-    // The surface's own layout decides: a column count guessed here missed Desktop's real width (2026-11-07).
+    // The surface's own layout decides: a column count guessed here missed Desktop's real width.
     const effortRow = (
       <Box key="effort-row" flexDirection="row" flexGrow={1} justifyContent="flex-end">
         {effortBox}
@@ -628,7 +628,7 @@ export const register: Register = on => {
     // absolutely placed Box drawn hidden (the hover legend git-pane proved on Desktop), on a bordered card with the
     // text's own ink (an inverted chip lost its text on Desktop's card), naming that segment's level. Desktop
     // anchors each card to its segment and fades it out late, so a pointer run across the segments leaves a stair
-    // of cards; the owner keeps that over one card listing every level (2026-11-08), since a hover `scope` reveals
+    // of cards; that is kept over one card listing every level, since a hover `scope` reveals
     // nothing in the band and one card cannot follow the pointer. A desktop draws every Button as its native
     // button, so each Button is clipped to its own segment: the buttons cannot overlap, and the native hover
     // shade covers one segment only.

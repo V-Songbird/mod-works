@@ -37,7 +37,7 @@ const held = atom({ plugin: 'loom', key: 'held' } as const, 0)
 /**
  * The cloth as the shader's still holds it, and the loose threads the shader draws over it. A window coming back to a
  * session starts a new shader, and Desktop shows the still alone for a second or more first: a still with the woven
- * cloth alone showed bare warp there, then the turn's threads all at once (owner's recording, 2026-11-26). So the
+ * cloth alone showed bare warp there, then the turn's threads all at once. So the
  * threads laid before the window came back are held in the still, parted as loose, and only later ones reach the shader.
  */
 export function shownOf(l: Loom, kept: number): { woven: Woven; parted: number; loose: number } {
@@ -173,8 +173,8 @@ async function setTheme($: EngineInterface): Promise<[ThemeResult, boolean]> {
   // glass at 0.45 showed it there as a blurred band, so the glass is thick enough to all but hide it. The panel keeps its
   // own color, so it suits light and dark alike. The app's own colors come from the same dyes, where Desktop paints them.
   const colors = p.colors ? colorsOf(await read($, seed)) : undefined
-  // The glass lets the cloth show through only faintly (owner, 2026-11-26). At 0.92 the column read as flat dark, with no
-  // thread behind it, so it went to 0.8, then to 0.87 for a darker column (owner, 2026-11-26). A loom with no glass,
+  // The glass lets the cloth show through only faintly. At 0.92 the column read as flat dark, with no
+  // thread behind it, so it went to 0.8, then to 0.87 for a darker column. A loom with no glass,
   // woven only beside the column, was tried and dropped. Under a theme's glass Desktop 6.28899 draws a reply's links in
   // the text's color.
   const base: ThemeSetArgs = { backdrop: { scene: SCENE, glass: { blur: 6, opacity: 0.87 } }, ...(colors ? { colors } : {}) }
@@ -412,7 +412,7 @@ export const register: Register = on => {
     if (!p.motion || !('Shader' in ui)) {
       // With no shader the still is the whole view: it draws this turn's threads in the rows they will become, each set
       // apart from the next by bare warp, so they read as loose while the turn runs (a still that showed them woven
-      // looked finished; owner, 2026-11-26).
+      // looked finished).
       const spun: Woven = { rows: l.rows + l.loose, folds: l.folds }
       const loose = Math.min(l.loose.length, LOOSE_MOST, layout(spun).threads.length)
       return <ui.Svg source={sceneOf(s, spun, S.alt, loose)} alt={S.alt} />

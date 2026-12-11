@@ -1,8 +1,8 @@
 # git-pane
 
-![Mod Kit preview of git-pane on this repository, light and dark: the current branch, the branches, a history filter and the commit graph](../assets/git-pane.png)
+![Preview of git-pane on this repository, light and dark: the current branch, the branches, a history filter and the commit graph](../assets/git-pane.png)
 
-*Light and dark, drawn by [Mod Kit](https://github.com/V-Songbird/mod-kit)'s Desktop preview from the mod's own code, on this repository.*
+*Light and dark, on this repository.*
 
 A mod for Claude Code. In a session whose project is inside a Git repository, a **Git** button opens and closes a side pane. The button sits beside the mode labels at the right of the prompt footer. `/git-pane` opens it too, and the pane's own close control closes it. Outside a repository the button does not appear.
 
@@ -17,7 +17,7 @@ The pane speaks English or Spanish. On the desktop app it follows the app's inte
 
 ## What it adds to the host
 
-Desktop's session panel already lists the changed files under **Cambios**, and its diff view shows each file's diff. The pane draws no diff, so the diffs stay where Desktop draws them. **Cambios** lists every uncommitted file in one flat list. It has no mark for what is staged and no control that stages (Desktop 4.16336, 2026-11-05). So the pane's **Stage** section adds that cut. It shows the same files in two lists, staged and not staged, each with one button that moves it. The pane also adds what no native surface shows: the branches, the commit graph with a filter, and a commit's message and files. It also adds actions on a branch or a commit. During a conflict, **Cambios** still lists the changed files; the pane adds which operation is in progress and which files are still unmerged.
+Desktop's session panel already lists the changed files under **Cambios**, and its diff view shows each file's diff. The pane draws no diff, so the diffs stay where Desktop draws them. **Cambios** lists every uncommitted file in one flat list. It has no mark for what is staged and no control that stages (Desktop 4.16336). So the pane's **Stage** section adds that cut. It shows the same files in two lists, staged and not staged, each with one button that moves it. The pane also adds what no native surface shows: the branches, the commit graph with a filter, and a commit's message and files. It also adds actions on a branch or a commit. During a conflict, **Cambios** still lists the changed files; the pane adds which operation is in progress and which files are still unmerged.
 
 ## Find a branch
 

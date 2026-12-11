@@ -35,7 +35,7 @@ const limit = atom({ plugin: 'git-pane', key: 'limit' } as const, LOG_MAX)
 const loadGen = atom({ plugin: 'git-pane', key: 'loadGen' } as const, 0)
 const detail = atom({ plugin: 'git-pane', key: 'detail' } as const, null)
 const favorites = atom({ plugin: 'git-pane', key: 'favorites' } as const, [])
-// Entry 042: the new name typed in a branch card's Rename field; null while the field is closed.
+// The new name typed in a branch card's Rename field; null while the field is closed.
 const renaming = atom({ plugin: 'git-pane', key: 'renaming' } as const, null)
 const hashFrom = atom({ plugin: 'git-pane', key: 'hashFrom' } as const, '')
 // The counts read walks each branch to its merge base with HEAD: past this it gives up, and the tree stays without counts.
@@ -95,7 +95,7 @@ export const EN = {
   widen: 'Widen the pane to see the graph',
   lane: 'Commit graph lanes',
   renameTo: 'New name',
-  // Entry 041: the legend a hover over the History head reveals, one line per glyph of the lanes.
+  // The legend a hover over the History head reveals, one line per glyph of the lanes.
   legend: {
     current: 'current commit',
     commit: 'commit',
@@ -155,7 +155,7 @@ export const EN = {
     pull: (b: string) => `Pull the current branch ${code(b)} from its upstream.`,
     push: (b: string) => `Push the current branch ${code(b)}.`,
     publish: (b: string) => `Push the current branch ${code(b)} to origin and set it as the branch's upstream.`,
-    // Entry 044: the pane never runs gh; the main session opens the PR, and the PR bar binds it after that.
+    // The pane never runs gh; the main session opens the PR, and the PR bar binds it after that.
     pr: (b: string, up: string) =>
       `Open a pull request for the branch ${code(b)} from its upstream ${code(up)} with \`gh pr create\`: read the branch's commits with \`git log\`, write a title and a body in their style, create the PR and show me its link. Push nothing beyond what is already on ${code(up)}; if the branch is ahead of it, ask me first.`,
     runCommit: (isStaged: boolean) =>
@@ -171,7 +171,7 @@ export const EN = {
     cherryPick: (h: string, cur: string) => `Cherry-pick the commit ${code(h)} onto the current branch ${code(cur)}.`,
     revert: (h: string) => `Revert the commit ${code(h)} with a new commit.`,
     reset: (h: string, cur: string) => `Reset the current branch ${code(cur)} to the commit ${code(h)}. Ask me whether it should be soft, mixed or hard before doing it.`,
-    // Entry 040: the last commit's own card undoes it softly; the parent is named, so the request needs no reset mode.
+    // The last commit's own card undoes it softly; the parent is named, so the request needs no reset mode.
     undo: (h: string, parent: string, cur: string, hasChanges: boolean, isOnUpstream: boolean) =>
       `Undo the last commit ${code(h)} of the branch ${code(cur)} and keep its changes staged: run \`git reset --soft ${parent}\`, then show me \`git status\`.${hasChanges ? ' There are uncommitted changes: a soft reset keeps them, but they end up staged together with the commit\'s changes, so tell me which were which.' : ''}${isOnUpstream ? ' The commit is already on the upstream, so the branch will fall behind it; tell me before any push.' : ''}`,
     conflictDiff: (p: string) => `Show me the conflict in ${code(p)}: read both sides of each conflict and explain how they differ. Do not change the file yet.`,
@@ -180,7 +180,7 @@ export const EN = {
     resolve: (op: Repo['op']) =>
       `Resolve the conflicts${op ? ` of the ${op} in progress` : ''}: list the unmerged files with \`git status\`, fix each one and stage it with \`git add\`, then show me the result${op ? ` before running \`git ${op} --continue\`` : ''}.`,
     continue: (op: NonNullable<Repo['op']>) => `Run \`git ${op} --continue\` and show me the result.`,
-    // Entry 038: a press on a state element asks for its meaning here, read only.
+    // A press on a state element asks for its meaning here, read only.
     explainCounts: (ahead: number, behind: number, up: string, b: string) =>
       `Explain what ${code(`↑${ahead} ↓${behind} · ${up}`)} means for the branch ${code(b)}: which commits it has that ${code(up)} lacks, which it lacks, and what a pull or a push would do. Run only Git reads and change nothing.`,
     explainBranchCounts: (ahead: number, behind: number, b: string) =>
@@ -454,10 +454,10 @@ export const parseLog = (text: string): LogRow[] =>
   })
 
 /**
- * One commit row of the drawn graph (phase 4 trial): `col` is the commit's lane; `top` the lanes that reach the row from above,
+ * One commit row of the drawn graph: `col` is the commit's lane; `top` the lanes that reach the row from above,
  * by the commit they wait for; `bottom` the lanes that leave it; `out` the lane of each parent in the list; `stubs` how many parents
  * are outside the list (a filter or the page end); `hot` lanes are on HEAD's first-parent chain. A lane with `fade: 'out'` in
- * `bottom` leaves the graph below this row; one with `fade: 'in'` in `top` enters it at this row (entry 036).
+ * `bottom` leaves the graph below this row; one with `fade: 'in'` in `top` enters it at this row.
  */
 export type Lane = { want: string; hot: boolean; fade?: 'in' | 'out' }
 export type LaneRow = {
@@ -472,14 +472,14 @@ export type LaneRow = {
   isHead: boolean
 }
 
-/** Rows a lane stays drawn after it opens and before its commit; between those it is idle and gives its column up (entry 036). */
+/** Rows a lane stays drawn after it opens and before its commit; between those it is idle and gives its column up. */
 export const LANE_IDLE = 2
 
 /**
  * Lays out lanes for commits in log order: each parent keeps the lane its first child gave it, a freed lane is reused. A lane that
  * waits more than 2 × LANE_IDLE rows for its commit fades out after LANE_IDLE rows and back in LANE_IDLE rows above the commit, so
  * old merge parents and far branch tips do not hold a column across the whole page. The hot chain never fades: it is HEAD's
- * first-parent chain, or the first-parent chain of `from` when that commit is in the list (entry 039: the picked commit).
+ * first-parent chain, or the first-parent chain of `from` when that commit is in the list (the picked commit).
  */
 export const layoutLanes = (rows: { hash: string; parents: string[] }[], from = ''): LaneRow[] => {
   const listed = new Set(rows.map(r => r.hash))
@@ -540,7 +540,7 @@ const LANE_HOT = '#2a78d6'
 
 /**
  * A row's lanes as SVG, `lanes` wide at `pitch` px each; lanes past `lanes` share its last column. Ink is `currentColor`. Line ends
- * are butt, not round: a round cap on a translucent lane doubled the ink where two rows meet and drew a dot at each join (owner shot).
+ * are butt, not round: a round cap on a translucent lane doubled the ink where two rows meet and drew a dot at each join.
  */
 export const laneSvg = (r: LaneRow, lanes: number, pitch: number, height: number): string => {
   const x = (i: number) => pitch / 2 + Math.min(i, lanes - 1) * pitch
@@ -548,7 +548,7 @@ export const laneSvg = (r: LaneRow, lanes: number, pitch: number, height: number
   const ink = (hot: boolean | undefined) => (hot ? `stroke="${LANE_HOT}"` : 'stroke="currentColor" stroke-opacity=".32"')
   const p: string[] = []
   // Within one column the edge is a straight line, not a curve: the host's renderer strokes a cubic whose points all lie on one
-  // line 2 px wide for 2 px at each end, which drew a bead where two rows meet (owner shot, Desktop 5.11492; reproduced).
+  // line 2 px wide for 2 px at each end, which drew a bead where two rows meet.
   const curve = (x1: number, y1: number, x2: number, y2: number) =>
     x1 === x2 ? `M${x1} ${y1}V${y2}` : `M${x1} ${y1}C${x1} ${(y1 + y2) / 2} ${x2} ${(y1 + y2) / 2} ${x2} ${y2}`
   // An idle lane's ends are short dashes, the stub's ink: it fades in above its commit and out below its last drawn row.
@@ -576,7 +576,7 @@ export const laneSvg = (r: LaneRow, lanes: number, pitch: number, height: number
 }
 
 /**
- * A row's lanes as text for the terminal (entry 043): one glyph per lane and a joint between lanes, `●` the current commit, `○` a
+ * A row's lanes as text for the terminal: one glyph per lane and a joint between lanes, `●` the current commit, `○` a
  * commit, `│` a passing lane, `┆` one that fades, `╮ ╭` a lane that opens here, `╯ ╰` one that joins the commit, `─` between the
  * commit and those; grouped by ink, hot (the accent chain) or not, so each group is one Text.
  */
@@ -610,7 +610,7 @@ export const laneText = (r: LaneRow, lanes: number): { s: string; hot: boolean }
   return out
 }
 
-/** The refs of a row at the narrow lanes tier: the first one and how many more, so they do not push the subject out (owner shot, 38 columns). */
+/** The refs of a row at the narrow lanes tier: the first one and how many more, so they do not push the subject out at 38 columns. */
 export const refsCut = (refs: string): string => {
   const all = refs.split(', ')
   return all.length > 1 ? `${all[0]} +${all.length - 1}` : refs
@@ -689,7 +689,7 @@ export const filterText = (f: LogFilter, t: Strings): string =>
     .filter(Boolean)
     .join(' · ')
 
-/** The prompt box after a fill: the instruction alone when the box is empty or holds the pane's last one; else the owner's draft, then it. */
+/** The prompt box after a fill: the instruction alone when the box is empty or holds the pane's last one; else the user's draft, then it. */
 export const draftWith = (text: string, draft: string, last: string): string => {
   const d = draft.trim()
   return d === '' || d === last ? text : `${draft.trimEnd()}\n${text}`
@@ -701,7 +701,7 @@ const git = async ($: EngineInterface, cwd: string, args: string[], timeoutMs?: 
 /** Whether an operation is in progress or a file is unmerged: Commit and Stash are not offered then. */
 const isMidOp = (r: Repo) => r.op !== null || r.unmerged.length > 0
 
-/** Whether a path git printed is absolute, in either platform's form (`/r/.git`, `D:/r/.git`). */
+/** Whether a path git printed is absolute, in either platform's form (`/r/.git`, `C:/r/.git`). */
 const isAbsolute = (p: string) => /^([A-Za-z]:)?[\\/]/.test(p)
 
 /**
@@ -1054,7 +1054,7 @@ const renameNow = async ($: EngineInterface, from: string, to: string): Promise<
   await load($)
 }
 
-/** Writes the instruction into the prompt box for the owner to read and send; the pane runs no Git write beyond Fetch, Stage, Unstage and Rename. */
+/** Writes the instruction into the prompt box for the user to read and send; the pane runs no Git write beyond Fetch, Stage, Unstage and Rename. */
 const fill = async ($: EngineInterface, text: string): Promise<void> => {
   const box = await $.prompt.read()
   await $.prompt.fill({ text: draftWith(text, box.text, await read($, lastFill)), mode: 'replace' })
@@ -1235,7 +1235,7 @@ export const register: Register = on => {
       const ab = c && (c.ahead > 0 || c.behind > 0) ? `↑${c.ahead} ↓${c.behind}` : ''
       const label = isTerminal ? cut(clean(name), cols - 5 - depth * 2 - (ab ? ab.length + 1 : 0)) : clean(name)
       return (
-        // One column in: a section head is a Button, whose label sits one column in from the row (owner shot, 2026-11-05).
+        // One column in: a section head is a Button, whose label sits one column in from the row.
         <Box key={`b-${b.name}`} flexDirection="row" gap={1} paddingLeft={depth * 2 + 1}>
           <Text color={b.isCurrent ? 'success' : 'subtle'}>{favs.includes(b.name) ? '★' : b.isCurrent ? '●' : '○'}</Text>
           <Box flexGrow={1} minWidth={0}>
@@ -1243,7 +1243,7 @@ export const register: Register = on => {
               <Text weight={b.isCurrent || isPicked('branch', b.name) ? 'medium' : 'regular'}>{label}</Text>
             </Button>
           </Box>
-          {/* Entry 038: the counts against HEAD explain themselves on press, as the upstream counts do (owner, 2026-11-05). */}
+          {/* The counts against HEAD explain themselves on press, as the upstream counts do. */}
           {ab && c && (
             <Button key={`x-counts-${b.name}`} plain dimColor hover={{ underline: true }} onPress={() => fill($, t.ask.explainBranchCounts(c.ahead, c.behind, b.name))}>
               <Text size="footnote" color="subtle" tabular>{ab}</Text>
@@ -1284,17 +1284,17 @@ export const register: Register = on => {
       ]
     }
 
-    // Phase 4 (adopted, entry 036), Desktop only and on unless switched off: the graph as one Svg per commit row, so the graph-only
+    // Desktop only and on unless switched off: the graph as one Svg per commit row, so the graph-only
     // lines go. The tier follows the pane's width: 48 columns and up a 12 px pitch with the hash and every ref, 32 to 47 an 8 px pitch
     // with at most 5 lanes, no hash and one ref, under 32 no graph.
     const commitRows = r.log.filter(x => x.hash)
-    // Entry 043: the terminal draws the same layout as text glyphs, one row per commit, since an Svg is Desktop only.
+    // The terminal draws the same layout as text glyphs, one row per commit, since an Svg is Desktop only.
     const lanesOn = v.lanes !== false && (isTerminal || 'Svg' in ui)
-    // Entry 041: the History head is a keyed Box, so a hover over it reveals this card (display none → flex), placed under
+    // The History head is a keyed Box, so a hover over it reveals this card (display none → flex), placed under
     // the head over the first rows; no hook runs and nothing crosses to the plugin. Only with lanes on, which the glyphs are for.
-    // A dock pane draws the card in place and as written: with no background the rows under it read through its text (owner
-    // shot, Desktop 5.11492). So it takes the panel surface key, which inside a pane draws the pane's own color (owner shot
-    // after this fix, dark), and each row has a key. The surface key is untyped: scripts/mod-colors.allow.json lists it.
+    // A dock pane draws the card in place and as written: with no background the rows under it read through its text.
+    // So it takes the panel surface key, which inside a pane draws the pane's own color, and each row has a key. The surface
+    // key is untyped.
     const legend = lanesOn && !isTerminal ? (
       <Box position="absolute" top={1} left={1} display="none" hover={{ display: 'flex' }} flexDirection="column" borderStyle="round" borderColor="promptBorder" backgroundColor="composerSidebarBackground" paddingX={1}>
         {([['●', t.legend.current], ['○', t.legend.commit], ['│', t.legend.hot], ['┆', t.legend.fade]] as const).map(([g, s]) => (
@@ -1306,7 +1306,7 @@ export const register: Register = on => {
       </Box>
     ) : undefined
     const tier = cols >= 48 ? { pitch: 12, cap: 12, hash: true } : cols >= 32 ? { pitch: 8, cap: 5, hash: false } : null
-    // Entry 039: with a commit card open, the blue chain is that commit's ancestry, so a line can be followed from any commit.
+    // With a commit card open, the blue chain is that commit's ancestry, so a line can be followed from any commit.
     const laid = lanesOn && tier ? layoutLanes(commitRows, p?.kind === 'commit' ? p.id : '') : []
     const laneCount = tier ? Math.min(tier.cap, Math.max(1, ...laid.map(l => Math.max(l.top.length, l.bottom.length, l.col + 1)))) : 0
     const LANE_H = 24
@@ -1331,12 +1331,12 @@ export const register: Register = on => {
           <Box flexGrow={1} minWidth={0}>
             <Button key={`commit-${x.hash}`} plain hover={{ underline: true }} onPress={() => (isPicked('commit', x.hash) ? pick(null) : pick({ kind: 'commit', id: x.hash }).then(() => readDetail($, x.hash)))}>
               {(!lanesOn || tier?.hash) && <Text color="subtle">{x.hash} </Text>}
-              {/* Under 32 columns the refs would push the subject out of the row (owner shot), so the trial leaves them out there. */}
+              {/* Under 32 columns the refs would push the subject out of the row, so they are left out there. */}
               {x.refs && !(lanesOn && !tier) ? <Text weight="medium">{`(${lanesOn && !tier?.hash ? refsCut(x.refs) : x.refs}) `}</Text> : ''}
               <Text weight={isPicked('commit', x.hash) ? 'medium' : 'regular'}>{subject}</Text>
             </Button>
           </Box>
-          {/* Entry 039: a lane that fades out under this row says where it goes, at the row's end: the hash it waits for. A press
+          {/* A lane that fades out under this row says where it goes, at the row's end: the hash it waits for. A press
               picks that commit, so its card opens and the blue chain follows it. An Svg takes no press, so the marker is a Button. */}
           {lane?.bottom.filter(l => l?.fade === 'out').map(l => (
             <Button key={`x-fade-${x.hash}-${l!.want}`} plain dimColor hover={{ underline: true }} onPress={() => pick({ kind: 'commit', id: l!.want }).then(() => readDetail($, l!.want))}>
@@ -1357,7 +1357,7 @@ export const register: Register = on => {
       const star = (
         <Button key="a-fav" plain dimColor={!isFav} onPress={() => toggleFavorite($, x.id)}>{`${isFav ? '★' : '☆'} ${t.act.favorite}`}</Button>
       )
-      // Entry 042: Rename opens a field under the actions; Enter runs the write, an empty or unchanged name closes it.
+      // Rename opens a field under the actions; Enter runs the write, an empty or unchanged name closes it.
       const renameField = isBranch && rn !== null && 'Input' in ui && (
         <Box key="rename-row" flexShrink={0} marginTop={isTerminal ? 0 : 0.4}>
           <ui.Input
@@ -1384,7 +1384,7 @@ export const register: Register = on => {
               action('a-delete', t.act.deleteBranch, t.ask.deleteBranch(x.id)),
             ])]
         : [
-            // Entry 040: the commit HEAD points to, on a branch, undoes itself softly to its first parent; a root has none.
+            // The commit HEAD points to, on a branch, undoes itself softly to its first parent; a root has none.
             ...(onBranch && r.oid.startsWith(x.id) && c!.parents[0]
               ? [action('a-undo', t.act.undo, t.ask.undo(x.id, c!.parents[0], cur, r.changes > 0, r.upstream !== '' && r.ahead === 0))]
               : []),
@@ -1446,9 +1446,9 @@ export const register: Register = on => {
     const moreUnmerged = r.unmerged.length - unmerged.length
     const canCommit = r.changes > 0 && !isMidOp(r)
 
-    // Entry 037: the tracked changes in two lists, by the side of `XY` that holds a change; a file changed on both sides is in
+    // The tracked changes in two lists, by the side of `XY` that holds a change; a file changed on both sides is in
     // both. Each row's button stages or unstages that file here and reads again, so the row moves to the other list. Desktop's
-    // Cambios lists the same files flat, with no index side and no control that writes it (owner shots, 2026-11-05).
+    // Cambios lists the same files flat, with no index side and no control that writes it.
     const stageRow = (c: Change, isStaged: boolean) => {
       const letter = isStaged ? c.xy[0]! : c.xy[1]!
       const label = isStaged ? t.act.unstage : t.act.stage
@@ -1533,8 +1533,8 @@ export const register: Register = on => {
 
     return (
       <Box flexDirection="column">
-        {/* A narrow pane cuts the upstream to one line instead of wrapping it over three (owner shot, 2026-11-04). */}
-        {/* Entry 038: a state element that a reader may not know (no branch, the counts, no upstream, an operation, a two-letter
+        {/* A narrow pane cuts the upstream to one line instead of wrapping it over three. */}
+        {/* A state element that a reader may not know (no branch, the counts, no upstream, an operation, a two-letter
             state) is a Button that asks the main session to explain it here, read only. A glyph is still the glyph; the hover
             underline says it answers a press. */}
         <Box key="top" flexDirection="row" justifyContent="space-between" alignItems="flex-end" columnGap={1}>

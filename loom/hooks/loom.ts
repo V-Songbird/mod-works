@@ -13,9 +13,9 @@
 //   its own; the beat stills them and closes the margins when the turn ends. A loose thread wears the dyes of the cloth
 //   just above the fell, mirrored, with a yarn's texture, until the turn's rows are woven into the picture.
 // - While a turn runs, the warp sways, the loose threads flutter and a slow sheen crosses the cloth. The woven cloth
-//   itself stays still: a wave rolling through it read as water (owner, 2026-11-27).
+//   itself stays still: a wave rolling through it read as water.
 //
-// What Desktop 6.28899's player does decides the rest (read in its backdrop host and shader worker, 2026-11-26):
+// What Desktop 6.28899's player does decides the rest:
 // - A new Svg source stops this shader and starts another, after a second or more of the Svg alone. So the Svg changes
 //   only when a turn's rows are woven in, and everything a turn does while it runs comes as `values`.
 // - After 90 frames in which nothing on screen changed and no pointer is in the window, the player draws four frames
@@ -36,7 +36,7 @@ import type { Buffer } from 'claude-code/shader'
 // `intro` is 1 from a session's start until its first turn is woven in: only then does the frame open slowly. A
 // shader started later, as each woven turn starts one, opens its frame at once, so the frame does not open again at
 // every turn's end.
-// The cloth hangs centred in the window, growing up and down alike (owner, 2026-11-26). The Svg centres the woven cloth;
+// The cloth hangs centred in the window, growing up and down alike. The Svg centres the woven cloth;
 // `shift` is how much higher it is shown, so the woven cloth and this turn's loose threads together stay centred.
 // `parted` counts this turn's threads the Svg already holds, the last rows above the fell (see `shownOf`).
 const v = values({ fell: [0, 1], lift: [0, 0.5], shift: [0, 0.2], loose: [0, 48], parted: [0, 48], beat: [0, 1], intro: [0, 1] })
@@ -162,7 +162,7 @@ const weave: Buffer = buffer({ size: [128, 128], float: 16, filter: 'linear', re
   const below = weave.at(p.cell - vec2(0, 1))
   // Taut cloth on a loom, not a pool: the warp, row to row, is the tensioned way and the stiffer link; the beam's
   // tension pulls every particle back to rest; and heavy damping lets a release snap back with one small overshoot,
-  // still in about 0.3 s. A soft sheet that rang for two seconds read as water (owner, 2026-11-27). Stable while
+  // still in about 0.3 s. A soft sheet that rang for two seconds read as water. Stable while
   // 4 (along + across) + rest stays well under 720², at a 360th of a second.
   const link = 20000 * (left.r + right.r - 2 * last.r) + 40000 * (above.r + below.r - 2 * last.r)
   const ripple = 8 * (left.g + right.g + above.g + below.g - 4 * last.g)
@@ -207,7 +207,7 @@ const inks: Buffer = buffer({ size: [1024, INK_ROWS], float: 16, filter: 'linear
   const span = max(floor((v.fell - top) * (1 / ROW)), 1)
   const yarn = vec2((floor(u * ENDS) + 0.5) * (1 / ENDS), 1 - (v.fell + v.lift + v.shift + 0.012))
   // The ink is read at four points two units apart, which averages out the cloth's fine weave: read at one point, its
-  // lit grain ran down the whole thread as white dashes (owner's screenshot, 2026-11-26).
+  // lit grain ran down the whole thread as white dashes.
   const a = vec2(1 / 1600, 1 / 1000) * hasCloth
   const b = vec2(1 / 1600, -1 / 1000) * hasCloth
   const turned = k - 2 * span * floor(k / (2 * span))
@@ -236,7 +236,7 @@ const view = picture(p => {
   const sway = hang * busy * 0.0022 * sin(time * 0.6 - down * 5) + string.r
 
   // The column the message box shows is the frame the rows ring against, between it and the window's edge. This turn's weft and shuttle run on behind the column, as
-  // the woven cloth does: skipping it split a new session's cloth in two (owner's screenshot, 2026-11-26). With no box reported, or one wider
+  // the woven cloth does: skipping it split a new session's cloth in two. With no box reported, or one wider
   // than most of the window (a phone), the cloth is whole and the glass alone covers it.
   const wide = composer.z - composer.x
   const seen = step(0.1, wide) * step(wide, 0.8)
@@ -246,13 +246,13 @@ const view = picture(p => {
   const inside = seen * step(cl, x) * step(x, cr) * string.b
   const onCloth = inCloth * (1 - inside)
 
-  // The app stretches the Svg to the window, so a window wider than the Svg would widen every cell (owner's screenshot,
-  // 2026-11-26). The picture is read at the Svg's own shape instead: a narrower window shows its middle; a wider one
+  // The app stretches the Svg to the window, so a window wider than the Svg would widen every cell.
+  // The picture is read at the Svg's own shape instead: a narrower window shows its middle; a wider one
   // reads each side from its own edge, so the cloth repeats and the seam lies behind the column, under the glass. Past
   // twice the Svg's width each side repeats again.
   // Until the shader runs the app shows the Svg stretched, and the shader fades in over it: so the shader starts reading
   // it stretched too, and slides to square cells over half a second. Starting square moved every figure sideways at once,
-  // and the fade showed both (owner's recording, 2026-11-26).
+  // and the fade showed both.
   const aspect = (size.x / size.y) * SHEET
   const mid = mix(0.5, 0.5 * (cl + cr), seen)
   const settle = min(time * 2, 1)
@@ -267,7 +267,7 @@ const view = picture(p => {
 
   // This turn's weft: row k under the fell holds loose thread k, and the `parted` rows just above it hold the threads
   // the Svg already shows. Each thread fills its row below a margin of `GAP`, the same at any count: lying edge to edge
-  // read as one compacted skein (owner, 2026-11-26). The skein flutters up into the margins, and each thread adds a
+  // read as one compacted skein. The skein flutters up into the margins, and each thread adds a
   // flutter of its own, at its own pace, small enough that two threads never touch. The beat closes the margins as the
   // reed packs the turn in. A parted row is counted where the cloth is read, so a pulled one stays whole.
   const after = down - v.fell
@@ -279,7 +279,7 @@ const view = picture(p => {
   const fr = g - kk
   // Thread k has run `loose - k` of the way across, and keeps most of a row's thickness, so its figure reads as a row of
   // cloth: squeezing a long turn into a narrow skein cut its figures into dashes. Its edges are soft over a pixel, so a
-  // fluttering edge does not step like pixels (owner's recording, 2026-11-26).
+  // fluttering edge does not step like pixels.
   const isLoose = step(0, after) * step(x, clamp(v.loose - k, 0, 1))
   const own = fract(kk * 0.618034 + 0.31)
   const skein = SKEIN * (0.5 + 0.5 * sin(x * 23 + time * 2.2))
@@ -299,8 +299,8 @@ const view = picture(p => {
   // seams lie behind the column.
   const u = tile(x)
   const drawn = scene.sample(vec2(u - sway * mix(1, aspect, settle), clamp(1 - readDown - lift, 0, 1))).rgb
-  // No border is drawn at the glass's edge: the cloth simply runs on under it (owner, 2026-11-26). A bare column read as
-  // solid dark once the frame closed (owner's screenshot, 2026-11-26), so the cloth shows faintly through the glass.
+  // No border is drawn at the glass's edge: the cloth simply runs on under it. A bare column read as
+  // solid dark once the frame closed, so the cloth shows faintly through the glass.
   const base = drawn
 
   // Fibre: each thread's yarn is a little uneven along its length, in short slubs that follow the weft.
@@ -326,7 +326,7 @@ const view = picture(p => {
   // A loose thread is yarn from its first frame, since the averaged ink alone is flat: rounded across its thickness,
   // slubbed along its length as the woven cloth is, and passing under every other warp end, one end further on in each
   // row. Its margin is bare warp over the thread's own shadow, never the window's pale ground: pale gaps striped the
-  // cloth (owner's screenshots, 2026-11-26).
+  // cloth.
   const across = clamp((fr - gapTop) * thick, 0, 1)
   const round = 0.84 + 1.2 * across * (1 - across)
   const end = fract(u * ENDS)

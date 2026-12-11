@@ -1,8 +1,8 @@
 # agents-pane
 
-![Mod Kit preview of agents-pane with sample data: the Overview tab in light mode with a workflow's progress and its pixel crew, and the Graph tab in dark mode replaying a message between agents](../assets/agents-pane.png)
+![Preview of agents-pane with sample data: the Overview tab in light mode with a workflow's progress and its pixel crew, and the Graph tab in dark mode replaying a message between agents](../assets/agents-pane.png)
 
-*Overview in light, Graph in dark, drawn by [Mod Kit](https://github.com/V-Songbird/mod-kit)'s Desktop preview from the mod's own tests.*
+*Overview in light, Graph in dark, with sample data.*
 
 A mod for Claude Code. It shows everything a session started in one side pane: subagents, teammates, workflow agents and other sessions. An **Agents** button appears beside the mode labels at the right of the prompt footer once there is something to show. It opens and closes the pane. `/agents-pane` opens it at any time.
 

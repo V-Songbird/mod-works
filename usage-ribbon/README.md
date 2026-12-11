@@ -1,8 +1,8 @@
 # usage-ribbon
 
-![Mod Kit preview of usage-ribbon with sample data, light and dark: 7-day and 5-hour meters with reset time, cache status and the effort control](../assets/usage-ribbon.png)
+![Preview of usage-ribbon with sample data, light and dark: 7-day and 5-hour meters with reset time, cache status and the effort control](../assets/usage-ribbon.png)
 
-*Light and dark, drawn by [Mod Kit](https://github.com/V-Songbird/mod-kit)'s Desktop preview from the mod's own code.*
+*Light and dark.*
 
 A mod for Claude Code. It adds a slim band above the prompt that shows:
 
@@ -41,10 +41,6 @@ All of the band's words are in `hooks/register.tsx`. `EN` holds the English tabl
 3. Add it to `STRINGS` under its ISO 639-1 code: `{ en: EN, es: ES, pt: PT }`.
 
 Nothing else changes. The band then picks the language from a tag such as `pt-BR` or a name such as `Português` or `Portuguese`.
-
-## Origin
-
-This project started as a copy of [robonuggets/ribbon](https://github.com/robonuggets/ribbon), commit `eecb8f9`, released under the MIT license. It is now maintained on its own and has no link to that repository. The original copyright notice stays in [LICENSE](LICENSE), as the license requires.
 
 ## Install
 

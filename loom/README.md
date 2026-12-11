@@ -1,8 +1,8 @@
 # Loom
 
-![Mod Kit preview of Loom behind a sample conversation, light and dark: the first woven band of a new session, with the warp running out above and below it](../assets/loom.png)
+![Preview of Loom behind a sample conversation, light and dark: the first woven band of a new session, with the warp running out above and below it](../assets/loom.png)
 
-*The first band of a new session, light and dark, drawn by [Mod Kit](https://github.com/V-Songbird/mod-kit)'s Desktop preview with the app's own shader worker. The cloth grows with each tool call.*
+*The first band of a new session, light and dark. The cloth grows with each tool call.*
 
 A backstrap loom behind the conversation in the Claude desktop app. The cloth hangs centred in the window with no wood, and grows up and down alike: its warp runs out above and below it, fading into the window. A turn's loose threads lie just under the cloth. Each tool call Claude makes weaves one more thread.
 
@@ -91,7 +91,7 @@ Nothing else changes. The loom then picks the language from a tag such as `pt-BR
 - The conversation sits on a thick glass over the cloth, which shows through only faintly. Under that glass the app draws links in a reply in the text's color, not the accent.
 - A press lands in steps of 1/64 of the window's height, about three threads tall, so a turn of fewer threads may not be pressable.
 - Threads laid by subagents are not woven; the agent's own call is.
-- The cloth was looked at as a picture on its own. How it reads under the app's frosted panels, and how the motion and the sound come across in the app, is not yet checked.
+- Under the app's frosted panels the cloth can read differently from the pictures here.
 
 ## Install
 

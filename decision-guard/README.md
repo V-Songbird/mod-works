@@ -1,8 +1,8 @@
 # decision-guard
 
-![Mod Kit preview of decision-guard holding a fast reply with sample data, light and dark: the band says the decision will change billing and was answered in under 5 seconds, with Wait while you read and Continue](../assets/decision-guard.png)
+![Preview of decision-guard holding a fast reply with sample data, light and dark: the band says the decision will change billing and was answered in under 5 seconds, with Wait while you read and Continue](../assets/decision-guard.png)
 
-*Light and dark, drawn by [Mod Kit](https://github.com/V-Songbird/mod-kit)'s Desktop preview from the mod's own code. The band shows only when it holds a reply.*
+*Light and dark. The band shows only when it holds a reply.*
 
 A mod for Claude Code. It watches one thing: the question the Claude desktop app shows in its next-step box when a turn ends.
 

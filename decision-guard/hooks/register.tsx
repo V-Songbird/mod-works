@@ -30,7 +30,7 @@ const EN = {
   drop: 'Reply held: read the notice above the prompt first.',
 }
 const ES: typeof EN = {
-  language: 'Spanish (Mexico)',
+  language: 'Spanish',
   read: 'Respondiste en menos de 5 segundos; al decidir tan rápido se infiere que no leíste esta decisión importante. Recomiendo leer los turnos anteriores antes de aceptar. ¿Continuamos?',
   wait: 'Esperar tu lectura (Recomendado)',
   go: 'Continuar',

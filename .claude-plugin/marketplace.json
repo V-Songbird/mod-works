@@ -2,7 +2,7 @@
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "mod-works",
   "owner": { "name": "Songbird" },
-  "description": "Claude Code mods built with Mod Kit: usage-ribbon, task-note-keeper, git-pane, agents-pane, loom and decision-guard.",
+  "description": "Claude Code mods: usage-ribbon, task-note-keeper, git-pane, agents-pane, loom and decision-guard.",
   "plugins": [
     {
       "name": "usage-ribbon",
