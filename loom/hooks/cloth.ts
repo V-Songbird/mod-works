@@ -365,14 +365,14 @@ export const THEMES: readonly Theme[] = [
   game('Tetris: bright pieces on the night', [{ k0: '#1c1c2a', k1: '#3fc8e0', k2: '#f0d040', k3: '#3a3a5c' }], ['tetrominoes', 'blocks', 'checks', 'bricks', 'oPiece', 'tPiece', 'lPiece', 'zPiece', 'well', 'onionDome']),
   game('Hollow Knight: pale lace on a deep blue cave', [{ k0: '#1e2738', k1: '#e8ecf2', k2: '#7fb0e0', k3: '#34415c' }], ['geo', 'lantern', 'soulVessel', 'paleOre', 'nail', 'bench', 'paleKey', 'delicateFlower', 'journal', 'rancidEgg']),
   game('Portal: blue and orange on lab white', [{ k0: '#e6e8ea', k1: '#1f6fd6', k2: '#c9620a', k3: '#b4bac0' }], ['portals', 'cube', 'checks', 'rings', 'portalGun', 'cake', 'floorButton', 'radio', 'longFallBoots', 'lemon']),
-  game('Castlevania: crimson crosses on violet stone', [{ k0: '#2a1a2e', k1: '#d04545', k2: '#d8c8a0', k3: '#4a2f50' }], ['bat', 'candle', 'cross', 'laceDiamond']),
-  game('Pac-Man: yellow pellets in a blue maze on black', [{ k0: '#0e0e1e', k1: '#f2d23a', k2: '#3a5ae8', k3: '#2a2a52' }], ['pellets', 'cherry', 'fret', 'rings']),
+  game('Castlevania: crimson crosses on violet stone', [{ k0: '#2a1a2e', k1: '#d04545', k2: '#d8c8a0', k3: '#4a2f50' }], ['bat', 'candle', 'cross', 'laceDiamond', 'axe', 'dagger', 'holyWater', 'potRoast', 'coffin', 'gothicWindow']),
+  game('Pac-Man: yellow pellets in a blue maze on black', [{ k0: '#0e0e1e', k1: '#f2d23a', k2: '#3a5ae8', k3: '#2a2a52' }], ['pellets', 'cherry', 'fret', 'rings', 'strawberry', 'redApple', 'melon', 'bell', 'mazeKey', 'joystick']),
   shelf('textile tradition: brocade lozenges, frets and stars', ['indigo', 'black', 'cochineal', 'pomegranate'], ['diamonds', 'star', 'fret', 'steps', 'triangles', 'cross', 'hourglass', 'chevrons', 'serpent', 'hearts'], DYES),
-  shelf('lace: tulle, bobbinet and scallops', ['cotton', 'grey', 'rose'], ['tulle', 'bobbinet', 'laceDiamond', 'scallops', 'hemstitch'], [
+  shelf('lace: tulle, bobbinet and scallops', ['cotton', 'grey', 'rose'], ['tulle', 'bobbinet', 'laceDiamond', 'scallops', 'hemstitch', 'laceHeart', 'laceStar', 'laceFlower', 'laceLeaf', 'laceButterfly'], [
     tune({ k0: '#f1ebdf', k1: '#7a5c48', k2: '#a8384c', k3: '#c8b99c' }),
   ]),
-  shelf('nature: flowers, mountains, clouds and the sun', ['jade', 'moss', 'marigold'], ['flower', 'landscape', 'cloud', 'sunburst', 'mushroom']),
-  shelf('animals: ducks, birds, feathers and eggs', ['walnut', 'camel', 'sky', 'linen'], ['ducks', 'birds', 'feather', 'egg', 'honeycomb', 'serpent']),
+  shelf('nature: flowers, mountains, clouds and the sun', ['jade', 'moss', 'marigold'], ['flower', 'landscape', 'cloud', 'sunburst', 'mushroom', 'pine', 'mapleLeaf', 'acorn', 'snowflake', 'tulip']),
+  shelf('animals: ducks, birds, feathers and eggs', ['walnut', 'camel', 'sky', 'linen'], ['ducks', 'birds', 'feather', 'egg', 'honeycomb', 'serpent', 'fish', 'butterfly', 'snail', 'catFace']),
 ]
 
 /** Every dye set a cloth may take, each once: the eight above, chosen by hand, the themes' own, then the shelf's. */
@@ -717,7 +717,7 @@ const PAW = ['..##.##..', '..##.##..', '##.....##', '##.###.##', '..#####..', '.
 const STOPWATCH = ['...sss...', '....s....', '..ddddd..', '.dwwkwwd.', 'dwwwkwwwd', 'dwwwkkkwd', 'dwwwwwwwd', '.dwwwwwd.', '..ddddd..']
 const WARTHOG = ['...........d...', '......cccc.dd..', '.....cllgggggg.', '.ggggggggggggg.', 'ggggggggggggggg', 'gkkkkgggggkkkkg', '.kskk.....kksk.', '..kk.......kk..']
 const RETICLE = ['.....c.....', '...ccccc...', '..c..c..c..', '.c.......c.', '.c.......c.', 'ccc..l..ccc', '.c.......c.', '.c.......c.', '..c..c..c..', '...ccccc...', '.....c.....']
-const SNOWFLAKE = ['....c....', '.c..c..c.', '..c.c.c..', '...ccc...', 'ccccwcccc', '...ccc...', '..c.c.c..', '.c..c..c.', '....c....']
+const SNOWFLAKE = ['....#....', '.#..#..#.', '..#.#.#..', '...###...', '####o####', '...###...', '..#.#.#..', '.#..#..#.', '....#....']
 const GUNSHIP = ['......ggg......', '.....glggg.....', '....ggggggg....', '..ooooooooooo..', 'ooyooyooyooyooo', '..ooooooooooo..', '....dd...dd....']
 const BOOT = ['.yyyyy...', '.ooooo...', '.olooo...', '.olooo...', '.olooo...', '.oooooo..', '.ooooooo.', '.oooooooo', 'ddddddddd']
 const PLANET = ['....ppppp....', '...plppppp...', '..pllpppppp..', '..ppppppppd..', 'rrrrrrrrrrrrr', '..ppppppppd..', '..pppppppdd..', '...pppppdd...', '....ppddd....']
@@ -743,6 +743,29 @@ const FLOOR_BUTTON = ['....rrrrr....', '..rrlrrrrrr..', '.rrrrrrrrrrr.', '..dddd
 const RADIO = ['..kkkkkkkkk..', '..k.......k..', 'ooooooooooooo', 'okwkwkwoowwwo', 'owkwkwkowbbwo', 'okwkwkwowbbwo', 'owkwkwkoowwwo', 'ooooooooooooo', '.k.........k.']
 const LONG_FALL_BOOTS = ['..kkkkkk.....', '..kbbbbk.....', '..kwwwwk.....', '..kwwwwk.....', '..kwwwwk.....', '..kwwwwkkkk..', '..kwwwwwwwwk.', '..kwwwwwwwwwk', '..kdddddddddk', '..kdd....kkk.', '..kkk........']
 const LEMON = ['.......gg...', '...yyyyyg...', '.yylyyyyyy..', 'yylyyyyyyyyd', '.yyyyyyyyyd.', '...yyyyydd..']
+const AXE = ['.ss..h..ss.', 'slss.h.ssds', 'slsssssssds', 'slsssssssds', 'slss.h.ssds', '.ss..h..ss.', '.....h.....', '.....h.....', '.....h.....', '.....h.....', '.....h.....', '....hhh....']
+const DAGGER = ['....ssssss...', 'hhhdlllllsss.', 'hhhdsssssssss', '....sssssss..']
+const HOLY_WATER = ['...ccc...', '...ccc...', '....w....', '...www...', '..wbbbw..', '.wbbbbbw.', 'wbblbbbbw', 'wblbbbbbw', 'wbbbbbbbw', '.wbbbbbw.', '..wwwww..']
+const POT_ROAST = ['...rrrrr.....', '.rrllrrrrr...', 'rrlrrrrrrrr..', 'rrrrrrrrrrrd.', 'rrrrrrrrrrd..', '.rrrrrrrrdd..', '..rrrrrdddw..', '....dddd.www.', '.........wwww', '..........ww.']
+const COFFIN = ['...wwwww...', '..wbbbbbw..', '.wbbbybbbw.', 'wbbbbybbbbw', 'wbbyyyyybbw', 'wbbbbybbbbw', '.wbbbybbbw.', '.wbbbbbbbw.', '.wbbbbbbbw.', '..wbbbbbw..', '..wbbbbbw..', '..wbbbbbw..', '...wbbbw...', '...wwwww...']
+const GOTHIC_WINDOW = ['.....s.....', '....sys....', '...syyys...', '..syyyyys..', '.srrrsrrrs.', '.srrrsrrrs.', '.sbbbsbbbs.', '.sbbbsbbbs.', '.sssssssss.', '.srrrsbbbs.', '.srrrsbbbs.', '.sssssssss.']
+const STRAWBERRY = ['..g.g.g..', '.ggggggg.', 'rrrgggrrr', 'ryrrrrryr', 'rrrryrrrr', 'ryrrrrryr', '.rrryrrr.', '.ryrrryr.', '..rrrrr..', '...ryr...', '....r....']
+const MELON = ['rrrrrrrrrrrrr', 'wrrkrrrrrkrrw', 'gwrrrrkrrrrwg', '.gwrrrrrrrwg.', '..gwwwwwwwg..', '...ggggggg...']
+const BELL = ['....d....', '...yyy...', '..yllyy..', '..ylyyy..', '.yylyyyy.', '.yylyyyy.', '.yyyyyyy.', 'yyyyyyyyy', 'ddddddddd', '....l....']
+const JOYSTICK = ['...rrr...', '..rlrrr..', '..rrrrr..', '...rrr...', '....s....', '....s....', '....s....', '.bbbbbbb.', 'bybbbbbyb', 'bbbbbbbbb']
+const LACE_HEART = ['...###...###...', '..#+#+###+#+#..', '.#############.', '.#++#++#++#++#.', '.#++#++#++#++#.', '.######o######.', '..#+#++#++#+#..', '..#+#++#++#+#..', '...#########...', '....##+#+##....', '......###......', '.......#.......']
+const LACE_STAR = ['.......#.......', '......###......', '......#+#......', '.....##+##.....', '###############', '.##+##+o+##+##.', '..####ooo####..', '...####+####...', '...#########...', '..#####.#####..', '..##+#...#+##..', '.####.....####.', '.##.........##.']
+const LACE_FLOWER = ['........#........', '......#####......', '......##+##......', '......##+##......', '..#############..', '..#++##.#.##++#..', '..#++##ooo##++#..', '..####.ooo.####..', '...##..ooo..##...', '....####.####....', '...##++#.#++##...', '...##++#.#++##...', '....####.####....', '.....##...##.....']
+const LACE_LEAF = ['..........###..', '.......######..', '......#######..', '.....#++####...', '....#+######...', '...##+###+##...', '...######+#....', '...####++#.....', '..#######......', '..######.......', '..###..........', '.#.............', '#..............']
+const LACE_BUTTERFLY = ['.....o...o.....', '......o.o......', '..####.o.####..', '.#++#+#o#+#++#.', '.######o######.', '##++#++o++#++##', '.#++#++o++#++#.', '.######o######.', '..#+##.o.##+#..', '...##+#o#+##...', '...####o####...', '...##++o++##...', '...##+#o#+##...', '....##...##....']
+const PINE = ['.....#.....', '....###....', '...#####...', '....###....', '..#######..', '...#####...', '.#########.', '..#######..', '###########', '.....o.....', '.....o.....', '....ooo....']
+const MAPLE_LEAF = ['.....#.....', '....###....', '.#..###..#.', '.##.###.##.', '..#######..', '#..#####..#', '###########', '.#########.', '...#####...', '.....o.....', '.....o.....']
+const ACORN = ['....#....', '..ooooo..', '.o#o#o#o.', 'ooooooooo', '.#######.', '.#######.', '.#######.', '..#####..', '...###...', '....#....']
+const TULIP = ['.#..#..#.', '.##.#.##.', '.#######.', '.#######.', '..#####..', '...###...', '....o....', 'oo..o..oo', '.oo.o.oo.', '..ooooo..', '....o....']
+const FISH = ['..............#', '..########...##', '.#######o##.###', '###o####o######', '########o######', '########o######', '.#######o##.###', '..########...##', '..............#']
+const BUTTERFLY = ['....o...o....', '.....o.o.....', '.###..o..###.', '#####.o.#####', '##o###o###o##', '######o######', '.#####o#####.', '..###.o.###..', '.#####o#####.', '.###..o..###.', '..#...o...#..']
+const SNAIL = ['....#####......', '...##ooo##.....', '..##ooooo##....', '..#oo###oo#o.o.', '..#oo###oo#.o..', '..#oo###oo#oo..', '..##ooooo##oo..', '...##ooo##.oo..', '..oo#####ooooo.', '.ooooooooooooo.']
+const CAT_FACE = ['#.........#', '##.......##', '###.....###', '###########', '###########', '##o#####o##', '###########', '#####o#####', 'o###ooo###o', '.#########.', '..#######..']
 
 /** The seven falling pieces in their own colors, each square two cells. */
 function tetrominoes(): Grid {
@@ -996,7 +1019,7 @@ const MOTIFS = {
   reticle: () => bitmap(RETICLE, false, { c: '#40b8ff', l: '#e0f6ff' }),
   ctfFlag: () => bitmap(FLAG, false, { s: '#c8ccd4', y: '#e8ecf2', g: '#3a8cff', w: '#c8e8ff', b: '#6a7078' }),
   superMissile: () => bitmap(MISSILE, false, { g: '#6a7a40', w: '#f4f4f4', r: '#2fb84a', o: '#f8a030' }),
-  iceBeam: () => bitmap(SNOWFLAKE, false, { c: '#bff0ff', w: '#ffffff' }),
+  iceBeam: () => bitmap(SNOWFLAKE, false, { '#': '#bff0ff', o: '#ffffff' }),
   gunship: () => bitmap(GUNSHIP, false, { o: '#e86a10', l: '#ffe8a0', g: '#8fe0a8', d: '#a8700c', y: '#f8b030' }),
   boots: () => bitmap(BOOT, false, { y: '#f8b030', o: '#e86a10', l: '#ffe8a0', d: '#a8700c' }),
   planet: () => bitmap(PLANET, false, { p: '#4fb3a9', l: '#8fe0a8', d: '#2f7a74', r: '#f8b030' }),
@@ -1024,6 +1047,32 @@ const MOTIFS = {
   radio: () => bitmap(RADIO, false, { o: '#e8730a', k: '#6a7078', w: '#f4f0e0', b: '#1f6fd6' }),
   longFallBoots: () => bitmap(LONG_FALL_BOOTS, false, { k: K, w: '#f4f4f4', b: '#1f6fd6', d: '#6a7078' }),
   lemon: () => bitmap(LEMON, false, { g: '#40a040', y: '#f8d030', l: '#fff1a8', d: '#a8700c' }),
+  axe: () => bitmap(AXE, false, { s: '#c8ccd4', l: '#ffffff', d: '#7a7a86', h: '#c8963a' }),
+  dagger: () => bitmap(DAGGER, false, { h: '#b0682a', d: '#f0c860', s: '#c8ccd4', l: '#ffffff' }),
+  holyWater: () => bitmap(HOLY_WATER, false, { c: '#8a5a1e', w: '#d8f0f0', b: '#3a8cff', l: '#c8e8ff' }),
+  potRoast: () => bitmap(POT_ROAST, false, { r: '#b0682a', l: '#f0c860', d: '#8a5a1e', w: '#e8e4d8' }),
+  coffin: () => bitmap(COFFIN, false, { w: '#f0c860', b: '#8a5a1e', y: '#f4f0e0' }),
+  gothicWindow: () => bitmap(GOTHIC_WINDOW, false, { s: '#c8ccd4', y: '#f8d030', r: '#c83030', b: '#3060d8' }),
+  strawberry: () => bitmap(STRAWBERRY, false, { g: '#40a040', r: '#e02020', y: '#fff1a8' }),
+  redApple: () => bitmap(APPLE, false, { y: '#e02020', l: '#ff9aa0', d: '#8a5a1e', g: '#40a040' }),
+  melon: () => bitmap(MELON, false, { r: '#e02838', w: '#fff4e4', g: '#30a030', k: K }),
+  bell: () => bitmap(BELL, false, { y: '#f8d030', l: '#fff1a8', d: '#a8700c' }),
+  mazeKey: () => bitmap(KEY, false, { s: '#3fc8e0', l: '#ffffff', d: '#3060d8' }),
+  joystick: () => bitmap(JOYSTICK, false, { r: '#e02020', l: '#ff9aa0', s: '#c0c0c0', b: '#3060d8', y: '#f8d030' }),
+  laceHeart: () => bitmap(LACE_HEART),
+  laceStar: () => bitmap(LACE_STAR),
+  laceFlower: () => bitmap(LACE_FLOWER),
+  laceLeaf: () => bitmap(LACE_LEAF),
+  laceButterfly: () => bitmap(LACE_BUTTERFLY),
+  pine: () => bitmap(PINE),
+  mapleLeaf: () => bitmap(MAPLE_LEAF),
+  acorn: () => bitmap(ACORN),
+  snowflake: () => bitmap(SNOWFLAKE),
+  tulip: () => bitmap(TULIP),
+  fish: () => bitmap(FISH),
+  butterfly: () => bitmap(BUTTERFLY),
+  snail: () => bitmap(SNAIL),
+  catFace: () => bitmap(CAT_FACE),
 } satisfies Record<string, (r: (k: number) => number, seed: number, band: number) => Grid>
 
 export type Motif = keyof typeof MOTIFS
@@ -1033,7 +1082,7 @@ export const MOTIF_NAMES = Object.keys(MOTIFS) as Motif[]
  * its threads is a veil of the cloth's mid shade (`k3`), not solid cloth. A veil of the ground dye matched a pale
  * window, so holes and net read alike, as grey static (render-critic, 2026-11-26).
  */
-export const LACE: ReadonlySet<Motif> = new Set(['laceDiamond', 'scallops', 'hemstitch', 'bobbinet', 'tulle'])
+export const LACE: ReadonlySet<Motif> = new Set(['laceDiamond', 'scallops', 'hemstitch', 'bobbinet', 'tulle', 'laceHeart', 'laceStar', 'laceFlower', 'laceLeaf', 'laceButterfly'])
 /**
  * How much of the mid shade a lace band's net keeps. The one warp end crossing each hole is the bare warp of the
  * margins, as wide and as sheer, so a hole reads as the same window the warp runs out into: a flat hole, bare or
