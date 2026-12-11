@@ -1,32 +1,12 @@
 # Repository baseline. Copy into a project's .gitignore and add its own rules.
 # This repository tracks only the mods and the documentation for their users.
 
-# Private working material and documentation, at the root and in nested package or plugin roots
+# Private material, at the root and in nested package or plugin roots
 .private/
-docs/tasks/
-docs/decisions/
 docs/knowledge/private/
 docs/apis/private/
-**/docs/tasks/
-**/docs/decisions/
 **/docs/knowledge/private/
 **/docs/apis/private/
-
-# Development material kept on this machine only
-/.claude/
-/.foreman/
-/.foundry/
-/AGENTS.md
-/CLAUDE.md
-/CONTRIBUTING.md
-/ROADMAP.jsonl
-/docs/index.md
-/docs/knowledge/mod-native-look.md
-/scripts/
-/tests/
-/*/tests/
-/*/tsconfig.json
-/git-pane/scripts/
 
 # Local environment values; public .env.example/.sample/.template files stay visible
 .env
@@ -50,7 +30,6 @@ id_ed25519
 **/.claude/plugins/.trash/
 .claude.json.corrupted.*
 CLAUDE.local.md
-AGENTS.override.md
 
 # Reproducible dependency and interpreter caches
 node_modules/
