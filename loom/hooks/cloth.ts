@@ -8,7 +8,7 @@
 // triangles, hearts, flames, blocks, sunbursts, honeycomb, bricks, rings, checks, crates, and openwork lace: eyelet
 // lozenges, scallops, hemstitch, tulle and bobbinet). Each
 // tool call weaves one more thread, so the design comes into view row by row as the session works, a figure once half its
-// rows are in; a long session runs its oldest cloth up out of sight, a figure there going with its first row. The Svg is the finished picture of what is woven: it is
+// rows are in, then a whole cell at a time; a long session runs its oldest cloth up out of sight, a figure there going with its first row. The Svg is the finished picture of what is woven: it is
 // what shows under reduced motion, on a weak GPU and wherever the shader does not play.
 
 /** A thread's kind, one letter each: read, edit, execute, agent, MCP, other. */
@@ -1109,15 +1109,15 @@ const scaled = (grid: Grid, s: number): Grid =>
  * A figure with at least `bare` bare rows above and below its ink, added where its own rows fall short. A band leaves
  * one bare row outside its figure, half a cell of a bold figure, and a lace figure's veil ends on its ink: leaves,
  * feathers, butterflies and hearts read as filling their band edge to edge, unlike arches with a bare row each side
- * (render-critics, 2026-12-10). A tiled ground is woven edge to edge on purpose.
+ * (render-critics, 2026-12-10). A tiled ground is woven edge to edge on purpose. `lead` counts the rows added above.
  */
-const framed = (grid: Grid, bare: number): Grid => {
+const framed = (grid: Grid, bare: number): Grid & { lead: number } => {
   const isBare = (y: number): boolean => Array.from({ length: grid.w }, (_, x) => grid.at(x, y)).every(c => c === 0)
   let [top, foot] = [0, 0]
   while (top < bare && top < grid.h && isBare(top)) top++
   while (foot < bare && foot < grid.h && isBare(grid.h - 1 - foot)) foot++
   const [a, b] = grid.tile ? [0, 0] : [bare - top, bare - foot]
-  return a + b === 0 ? grid : { ...grid, h: grid.h + a + b, at: (x, y) => (y < a || y >= a + grid.h ? 0 : grid.at(x, y - a)) }
+  return a + b === 0 ? { ...grid, lead: 0 } : { ...grid, h: grid.h + a + b, lead: a, at: (x, y) => (y < a || y >= a + grid.h ? 0 : grid.at(x, y - a)) }
 }
 
 /**
@@ -1150,7 +1150,7 @@ type Band = {
   top: number
   h: number
   stripes: readonly { y: number; h: number; dye: 1 | 2 | 3 }[]
-  figure?: { grid: Grid; y: number; gap: number; shift: number; sheer: boolean }
+  figure?: { grid: Grid; y: number; gap: number; shift: number; sheer: boolean; cell: number; lead: number }
 }
 
 /** The design's bands, as far down as `end`: stripe bands and figure bands taking turns, every size from the seed. */
@@ -1172,7 +1172,9 @@ function bandsTo(seed: number, end: number): Band[] {
     } else {
       const scale = styleOf(seed).scale
       const sheer = LACE.has(motifOf(seed, i))
-      const grid = framed(scaled(figureOf(seed, i), scale), sheer ? scale : scale - 1)
+      // As many bare rows at fine scale as at bold: one row a side, half a bold one, left fine hearts, butterflies,
+      // stars and lace leaves filling their band edge to edge (render-critic, 2026-12-11).
+      const grid = framed(scaled(figureOf(seed, i), scale), sheer ? 2 : 1)
       const h = (grid.h + 4) * CELL
       const gap = grid.tile ? 0 : 2 + Math.floor(r(0) * 5)
       const edge = (r(1) < 0.5 ? 3 : 2) as 2 | 3
@@ -1183,7 +1185,7 @@ function bandsTo(seed: number, end: number): Band[] {
           { y: 0, h: CELL, dye: edge },
           { y: h - CELL, h: CELL, dye: edge },
         ],
-        figure: { grid, y: 2 * CELL, gap, shift: Math.floor(r(2) * (grid.w + gap)) * CELL, sheer },
+        figure: { grid, y: 2 * CELL, gap, shift: Math.floor(r(2) * (grid.w + gap)) * CELL, sheer, cell: scale, lead: grid.lead % scale },
       })
       top += h
     }
@@ -1265,14 +1267,18 @@ export function marksOf(seed: number, w: Woven, loose = 0): Mark[] {
     }
     const bands = bandsTo(seed, to)
     // A figure the window's top cuts is gone with its first row: a cut figure there read as stumps (render-critic,
-    // 2026-11-26). At the fell a figure shows once half its rows are in, then grows a whole row at a time, as on a loom:
+    // 2026-11-26). At the fell a figure shows once half its rows are in, then grows a whole cell at a time, as on a loom:
     // kept back until whole, a bold figure left up to a tenth of the cloth bare at its foot (render-critic, 2026-12-10),
-    // and its first few rows alone read as specks and stubs (render-critic; owner, 2026-12-11).
+    // its first few rows alone read as specks and stubs (render-critic; owner, 2026-12-11), and a bold cell cut in half
+    // made half hearts read as lips or blobs (render-critics, 2026-12-10).
     const rowsOf = (band: Band): number => {
       const f = band.figure
       if (!f || band.top + f.y < from) return 0
-      const rows = Math.min(f.grid.h, Math.floor((to - band.top - f.y) / CELL))
-      return rows >= Math.ceil(f.grid.h / 2) ? rows : 0
+      // Half its rows count in whole cells too: rounded alone, the cut kept a bold figure back a cell longer and left a
+      // band's foot bare again (render-critics, 2026-12-11).
+      const whole = (rows: number): number => (rows < f.grid.h && rows > f.lead ? rows - ((rows - f.lead) % f.cell) : rows)
+      const rows = whole(Math.min(f.grid.h, Math.floor((to - band.top - f.y) / CELL)))
+      return rows >= whole(Math.ceil(f.grid.h / 2)) ? rows : 0
     }
     // The cloth's ground and its fine weave lie everywhere but under a lace figure, which is woven on no cloth.
     const solid = (paint: 'cloth' | 'grain'): void => {
