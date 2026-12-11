@@ -81,7 +81,8 @@ Nothing else changes. The pane then picks the language from a tag such as `pt-BR
 In Claude Code (2.1.275 or later):
 
 ```text
-/plugin install git-pane --marketplace V-Songbird/mod-works
+/plugin marketplace add V-Songbird/mod-works
+/plugin install git-pane@mod-works
 ```
 
 Or from a terminal:

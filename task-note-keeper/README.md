@@ -11,7 +11,8 @@ It draws nothing and never calls a model.
 In Claude Code (2.1.275 or later):
 
 ```text
-/plugin install task-note-keeper --marketplace V-Songbird/mod-works
+/plugin marketplace add V-Songbird/mod-works
+/plugin install task-note-keeper@mod-works
 ```
 
 Or from a terminal:

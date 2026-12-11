@@ -68,7 +68,7 @@ If your project keeps task notes in `docs/tasks/`, it reminds Claude to update t
 ## Requirements
 
 - Claude Code with mod support (tested on Claude Code 2.1.330 and later).
-- The panels and bars show in the Claude desktop app and in the terminal; loom and decision-guard work in the desktop app.
+- The panels and bars show in the Claude desktop app and in the terminal; loom's cloth and decision-guard need the desktop app, and in the terminal loom is a line under the prompt.
 
 ## Make your own
 

@@ -51,7 +51,8 @@ This project started as a copy of [robonuggets/ribbon](https://github.com/robonu
 In Claude Code (2.1.275 or later):
 
 ```text
-/plugin install usage-ribbon --marketplace V-Songbird/mod-works
+/plugin marketplace add V-Songbird/mod-works
+/plugin install usage-ribbon@mod-works
 ```
 
 Or from a terminal:

@@ -22,7 +22,8 @@ It does not guard the box's app buttons (commit, create PR, merge and the like),
 In Claude Code (2.1.275 or later):
 
 ```text
-/plugin install decision-guard --marketplace V-Songbird/mod-works
+/plugin marketplace add V-Songbird/mod-works
+/plugin install decision-guard@mod-works
 ```
 
 Or from a terminal:

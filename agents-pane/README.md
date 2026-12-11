@@ -79,7 +79,8 @@ Claude Code does not document the workflow files. If their layout changes, names
 In Claude Code (2.1.275 or later):
 
 ```text
-/plugin install agents-pane --marketplace V-Songbird/mod-works
+/plugin marketplace add V-Songbird/mod-works
+/plugin install agents-pane@mod-works
 ```
 
 Or from a terminal:

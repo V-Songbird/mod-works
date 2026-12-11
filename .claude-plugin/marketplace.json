@@ -7,7 +7,7 @@
     {
       "name": "usage-ribbon",
       "source": "./usage-ribbon",
-      "description": "A slim band above the prompt: usage left, reset times, and whether the prompt cache is warm or cold, with a switch to compact before it goes cold, and the session's effort as five segments, each a press to its level."
+      "description": "A slim band above the prompt: a compact button once the context passes 350k tokens, usage left, reset times, and whether the prompt cache is warm or cold, with a switch to compact before it goes cold, and the session's effort as five segments, each a press to its level."
     },
     {
       "name": "task-note-keeper",
@@ -27,7 +27,7 @@
     {
       "name": "loom",
       "source": "./loom",
-      "description": "A loom behind the conversation in the desktop app: each tool call weaves a thread, each turn a band, with an optional quiet sound; a status line in the terminal."
+      "description": "A loom behind the conversation in the desktop app: each tool call weaves a thread and the reed beats a turn's threads in when it ends, with an optional quiet sound; a status line in the terminal."
     },
     {
       "name": "decision-guard",
