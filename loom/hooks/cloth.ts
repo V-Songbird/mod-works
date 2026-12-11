@@ -1149,7 +1149,22 @@ type Band = {
   top: number
   h: number
   stripes: readonly { y: number; h: number; dye: 1 | 2 | 3 }[]
-  figure?: { grid: Grid; y: number; gap: number; shift: number; sheer: boolean; cell: number; lead: number }
+  figure?: { grid: Grid; y: number; period: number; shift: number; sheer: boolean; cell: number; lead: number }
+}
+
+/** Cells across the Svg. Every figure's repeat divides it, so `loom.ts` can wrap the picture with no seam. */
+const ACROSS = VIEW_W / CELL
+
+/**
+ * A figure's repeat in cells: the figure and its seeded gap, stretched or shrunk by under half a repeat so a whole
+ * number of repeats spans the Svg. A wide window shows the Svg side by side with itself, and a repeat that did not
+ * divide it laid two figures over each other where the copies met. A figure keeps at least one bare cell beside it;
+ * a tiled ground has none, and its cells are narrowed or widened instead, by under 1% for the narrowest ground.
+ */
+function periodOf(grid: Grid, gap: number): number {
+  let count = Math.max(1, Math.round(ACROSS / (grid.w + gap)))
+  while (count > 1 && ACROSS / count < grid.w + (grid.tile ? 0 : 1)) count--
+  return ACROSS / count
 }
 
 /** The design's bands, as far down as `end`: stripe bands and figure bands taking turns, every size from the seed. */
@@ -1175,7 +1190,7 @@ function bandsTo(seed: number, end: number): Band[] {
       // stars and lace leaves filling their band edge to edge.
       const grid = framed(scaled(figureOf(seed, i), scale), sheer ? 2 : 1)
       const h = (grid.h + 4) * CELL
-      const gap = grid.tile ? 0 : 2 + Math.floor(r(0) * 5)
+      const period = periodOf(grid, grid.tile ? 0 : 2 + Math.floor(r(0) * 5))
       const edge = (r(1) < 0.5 ? 3 : 2) as 2 | 3
       out.push({
         top,
@@ -1184,7 +1199,7 @@ function bandsTo(seed: number, end: number): Band[] {
           { y: 0, h: CELL, dye: edge },
           { y: h - CELL, h: CELL, dye: edge },
         ],
-        figure: { grid, y: 2 * CELL, gap, shift: Math.floor(r(2) * (grid.w + gap)) * CELL, sheer, cell: scale, lead: grid.lead % scale },
+        figure: { grid, y: 2 * CELL, period, shift: Math.floor(r(2) * period) * CELL, sheer, cell: scale, lead: grid.lead % scale },
       })
       top += h
     }
@@ -1195,27 +1210,32 @@ function bandsTo(seed: number, end: number): Band[] {
 /**
  * A figure's repeat as an Svg pattern: one rect for each run of cells of a dye in a row. A lace hole is left unpainted,
  * so the window shows through it, crossed by the one warp end of each cell. A `sheer` figure lies on no cloth: its
- * bare cells, and the gap between repeats, are a veil of the mid shade.
+ * bare cells, and the gap between repeats, are a veil of the mid shade. `period` is the repeat in cells (`periodOf`);
+ * a tiled ground's cells are spread across it.
  */
-function figurePattern(id: string, grid: Grid, gap: number, x: number, y: number, sheer: boolean): string {
+function figurePattern(id: string, grid: Grid, period: number, x: number, y: number, sheer: boolean): string {
   let rects = ''
   let warp = ''
   let holes = ''
+  // Where column `c` starts. Rounded to a hundredth, edge by edge, so the runs of a narrowed ground still abut.
+  const sx = grid.tile ? period / grid.w : 1
+  const xOf = (c: number): number => (sx === 1 ? c * CELL : Math.round(c * CELL * sx * 100) / 100)
   for (let row = 0; row < grid.h; row++) {
     for (let col = 0; col < grid.w; ) {
       const dye = grid.at(col, row)
       let end = col + 1
       while (end < grid.w && grid.at(end, row) === dye) end++
-      const at = `x="${col * CELL}" y="${row * CELL}" width="${(end - col) * CELL}" height="${CELL}"`
+      const [x0, x1] = [xOf(col), xOf(end)]
+      const at = `x="${x0}" y="${row * CELL}" width="${n2(x1 - x0)}" height="${CELL}"`
       if (dye === 3) {
-        for (let c = col; c < end; c++) warp += `M${c * CELL + CELL / 2} ${row * CELL}v${CELL}`
-        holes += `M${col * CELL} ${row * CELL}h${(end - col) * CELL}v${CELL}h${(col - end) * CELL}z`
+        for (let c = col; c < end; c++) warp += `M${n2((xOf(c) + xOf(c + 1)) / 2)} ${row * CELL}v${CELL}`
+        holes += `M${x0} ${row * CELL}h${n2(x1 - x0)}v${CELL}h${n2(x0 - x1)}z`
       } else if (typeof dye === 'string') rects += `<rect fill="${dye}" ${at}/>`
       else if (dye) rects += `<rect class="k${dye}" ${at}/>`
       col = end
     }
   }
-  const w = (grid.w + gap) * CELL
+  const w = period * CELL
   const h = grid.h * CELL
   // The veil is one shape, the whole repeat less its holes: abutting see-through runs drew a seam between rows, which
   // read as a faint rectangle behind each figure.
@@ -1308,7 +1328,7 @@ export function marksOf(seed: number, w: Woven, loose = 0): Mark[] {
         const y0 = band.top + f.y
         const c = rowsOf(band) > 0 && clip(y0, y0 + rowsOf(band) * CELL)
         const pattern = `f-${i}`
-        if (c) marks.push({ y: c[0], h: c[1], paint: 'figure', opacity: 1, pattern, def: figurePattern(pattern, f.grid, f.gap, -f.shift, at(y0), f.sheer) })
+        if (c) marks.push({ y: c[0], h: c[1], paint: 'figure', opacity: 1, pattern, def: figurePattern(pattern, f.grid, f.period, -f.shift, at(y0), f.sheer) })
         stripes(false)
       }
     })

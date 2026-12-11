@@ -247,17 +247,17 @@ const view = picture(p => {
   const onCloth = inCloth * (1 - inside)
 
   // The app stretches the Svg to the window, so a window wider than the Svg would widen every cell.
-  // The picture is read at the Svg's own shape instead: a narrower window shows its middle; a wider one
-  // reads each side from its own edge, so the cloth repeats and the seam lies behind the column, under the glass. Past
-  // twice the Svg's width each side repeats again.
+  // The picture is read at the Svg's own shape instead, centred: a narrower window shows its middle, and a wider one
+  // shows it side by side with itself. Every figure's repeat divides the Svg's width (`periodOf` in `cloth.ts`), so the
+  // copies meet with no seam. Reading each side from its own edge met at the column with two figures overlapping,
+  // which showed through the glass.
   // Until the shader runs the app shows the Svg stretched, and the shader fades in over it: so the shader starts reading
   // it stretched too, and slides to square cells over half a second. Starting square moved every figure sideways at once,
   // and the fade showed both.
   const aspect = (size.x / size.y) * SHEET
-  const mid = mix(0.5, 0.5 * (cl + cr), seen)
   const settle = min(time * 2, 1)
   const tile = (u: number): number => {
-    const t = mix(0.5 + (u - 0.5) * aspect, mix(u * aspect, 1 - (1 - u) * aspect, step(mid, u)), step(1, aspect))
+    const t = 0.5 + (u - 0.5) * aspect
     return mix(u, mix(t, fract(t), step(1.001, abs(t - 0.5) * 2)), settle)
   }
 
@@ -295,10 +295,10 @@ const view = picture(p => {
   // The picture is read `shift` lower everywhere, as the cloth is shown higher; and from the cloth's top down, `lift`
   // lower again: the oldest rows have run up out of sight.
   const lift = step(top, down) * v.lift + v.shift
-  // The picture is tiled once: a sway of a few points moves the read by the same few points of the Svg, and the only
-  // seams lie behind the column.
+  // A sway of a few points moves the read by the same few points of the Svg. It is applied before the picture wraps:
+  // added after, it read past the Svg's edge where its copies meet and smeared the edge column there.
   const u = tile(x)
-  const drawn = scene.sample(vec2(u - sway * mix(1, aspect, settle), clamp(1 - readDown - lift, 0, 1))).rgb
+  const drawn = scene.sample(vec2(tile(x - sway), clamp(1 - readDown - lift, 0, 1))).rgb
   // No border is drawn at the glass's edge: the cloth simply runs on under it. A bare column read as
   // solid dark once the frame closed, so the cloth shows faintly through the glass.
   const base = drawn
