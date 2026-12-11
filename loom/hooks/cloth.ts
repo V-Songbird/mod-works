@@ -269,6 +269,9 @@ const hueGap = (a: number, b: number): number => {
  */
 export const clashes = (x: Lch, y: Lch): boolean => x[1] > NEUTRAL && y[1] > NEUTRAL && hueGap(x[2], y[2]) > 45 && hueGap(x[2], y[2]) < 150
 
+/** The hues of cream, linen and gold, which read olive or khaki at a dark ground's lightness. */
+const OLIVE = (h: number): boolean => h > 65 && h < 115
+
 /** A dye stepped lighter or darker, away from its ground, until it stands `min` apart from it. */
 const standOff = (dye: string, ground: string, min: number): string => liftOff(dye, ground, min, luminance(dye) >= luminance(ground) ? '#ffffff' : '#000000')
 
@@ -276,7 +279,8 @@ const standOff = (dye: string, ground: string, min: number): string => liftOff(d
  * A dye set tuned in OKLCH, light and dark from one source. Each dye keeps its hue; chroma is held to its part, so the
  * ground, which covers the most, stays calm (at most 0.08 in light) and the figures carry the color (at most 0.14).
  * Where the ground clashes with a figure or the accent, the ground turns all but neutral, since a neutral sits with
- * any hue. By lamplight the ground is a deep, low tone (lightness 0.27, chroma at most 0.035) and the figures are lit
+ * any hue. By lamplight the ground is a deep, low tone (lightness 0.27, chroma at most 0.035, or neutral where its
+ * hue is a cream, linen or gold, which goes olive or khaki that dark: render-critics, 2026-12-10) and the figures are lit
  * (lightness at least 0.74), so the dark cloth is never muddy. Each figure then stands at least 2.5 from its ground,
  * the second stripe 1.5.
  */
@@ -285,7 +289,7 @@ const tune = (d: Omit<Dyes, 'g'>): DyeSet => {
   const isClash = clashes(g, f) || clashes(g, a)
   const groundC = (most: number): number => Math.min(g[1], isClash ? 0.015 : most)
   const light = { k0: hexOfLch([g[0], groundC(0.08), g[2]]) }
-  const dark = { k0: hexOfLch([0.27, groundC(0.035), g[2]]) }
+  const dark = { k0: hexOfLch([0.27, groundC(OLIVE(g[2]) ? 0 : 0.035), g[2]]) }
   return {
     light: {
       ...light,
