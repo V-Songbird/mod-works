@@ -7,8 +7,8 @@
 // the theme's figures: ducks, diamonds, step frets, stars, crosses, hourglasses, chevrons, serpents, landscapes,
 // triangles, hearts, flames, blocks, sunbursts, honeycomb, bricks, rings, checks, crates, and openwork lace: eyelet
 // lozenges, scallops, hemstitch, tulle and bobbinet). Each
-// tool call weaves one more thread, so the design comes into view row by row as the session works, each figure once its
-// band holds all its rows; a long session runs its oldest cloth up out of sight, a figure there going with its first row. The Svg is the finished picture of what is woven: it is
+// tool call weaves one more thread, so the design comes into view row by row as the session works, a figure once half its
+// rows are in; a long session runs its oldest cloth up out of sight, a figure there going with its first row. The Svg is the finished picture of what is woven: it is
 // what shows under reduced motion, on a weak GPU and wherever the shader does not play.
 
 /** A thread's kind, one letter each: read, edit, execute, agent, MCP, other. */
@@ -1247,19 +1247,22 @@ export function marksOf(seed: number, w: Woven, loose = 0): Mark[] {
       return b > a ? [at(a), b - a] : undefined
     }
     const bands = bandsTo(seed, to)
-    // A figure shows only whole: one the window's top or the fell cuts is woven as plain ground until all its rows are
-    // in. A cut figure read as stumps in about half of all cloths (render-critic, 2026-11-26).
-    const whole = (band: Band): Band['figure'] => {
+    // A figure the window's top cuts is gone with its first row: a cut figure there read as stumps (render-critic,
+    // 2026-11-26). At the fell a figure shows once half its rows are in, then grows a whole row at a time, as on a loom:
+    // kept back until whole, a bold figure left up to a tenth of the cloth bare at its foot (render-critic, 2026-12-10),
+    // and its first few rows alone read as specks and stubs (render-critic; owner, 2026-12-11).
+    const rowsOf = (band: Band): number => {
       const f = band.figure
-      if (!f || band.top + f.y < from) return undefined
-      return band.top + f.y + f.grid.h * CELL <= to ? f : undefined
+      if (!f || band.top + f.y < from) return 0
+      const rows = Math.min(f.grid.h, Math.floor((to - band.top - f.y) / CELL))
+      return rows >= Math.ceil(f.grid.h / 2) ? rows : 0
     }
     // The cloth's ground and its fine weave lie everywhere but under a lace figure, which is woven on no cloth.
     const solid = (paint: 'cloth' | 'grain'): void => {
       let y = top
       for (const band of bands) {
-        const f = whole(band)
-        const c = f?.sheer ? clip(band.top + f.y, band.top + f.y + f.grid.h * CELL) : undefined
+        const f = band.figure
+        const c = f?.sheer ? clip(band.top + f.y, band.top + f.y + rowsOf(band) * CELL) : undefined
         if (!c) continue
         if (c[0] > y) marks.push({ y, h: c[0] - y, paint, opacity: 1 })
         y = c[0] + c[1]
@@ -1281,7 +1284,7 @@ export function marksOf(seed: number, w: Woven, loose = 0): Mark[] {
       stripes(true)
       if (f) {
         const y0 = band.top + f.y
-        const c = whole(band) && clip(y0, y0 + f.grid.h * CELL)
+        const c = rowsOf(band) > 0 && clip(y0, y0 + rowsOf(band) * CELL)
         const pattern = `f-${i}`
         if (c) marks.push({ y: c[0], h: c[1], paint: 'figure', opacity: 1, pattern, def: figurePattern(pattern, f.grid, f.gap, -f.shift, at(y0), f.sheer) })
         stripes(false)
