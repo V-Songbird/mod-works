@@ -29,6 +29,16 @@ export type Trophies = Record<string, number>
  */
 export type Sessions = [string, string][]
 
+/** How well a copy of a part came out of the sand, worst to best. */
+export type Condition = 'cracked' | 'sound' | 'pristine'
+
+/**
+ * What one copy of a part is: its condition, and whether it is the amber morph. Never stored: it is worked out from the
+ * part's id, the copy's place among that part's copies (1 is the first found) and the part's first-found time, all of
+ * which `parts` already holds.
+ */
+export type Variant = { condition: Condition; isMorph: boolean }
+
 /**
  * What this session last read from the store: the dig, every part's count with the 0.1.0 fossils that became parts
  * added in, and the 0.1.0 fossils that did not (the first-season shelf).

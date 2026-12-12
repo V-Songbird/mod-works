@@ -231,6 +231,27 @@ export const GRADES = 3
 /** What the very first dig of a new collection buries, so the first session ends with a find. */
 export const FIRST_PART = 'trilobite.head'
 
+/**
+ * The odds of one copy's condition, worked out in variants.ts from the copy's own place and never stored: pristine,
+ * else sound, else cracked.
+ */
+export const PRISTINE = 0.15
+export const SOUND = 0.3
+/** The odds that a copy is the amber morph, whatever its condition. */
+export const MORPH = 0.06
+/** The factor on a part's weight once the case is gold, while the museum still needs it. */
+export const MUSEUM_BOOST = 100
+
+/** A set of creatures that share a biome: it is complete when every one of them is in the trophy case. */
+export type Biome = { id: string; en: string; es: string; creatures: readonly string[] }
+
+/** The 10 creatures in 3 biomes, each creature in exactly one. */
+export const BIOMES: readonly Biome[] = [
+  { id: 'sea', en: 'Seas', es: 'Mares', creatures: ['trilobite', 'fish', 'sea-scorpion', 'ichthyosaur'] },
+  { id: 'land', en: 'Plains', es: 'Llanuras', creatures: ['raptor', 'tyrannosaur', 'sauropod', 'mammoth'] },
+  { id: 'sky', en: 'Sky and pond', es: 'Cielo y estanque', creatures: ['pterosaur', 'rubber-duck'] },
+]
+
 /** How large a fossil of each size is drawn, against the small one. */
 export const SCALE: Record<Size, number> = { small: 0.75, medium: 1, large: 1.3, colossal: 1.65 }
 

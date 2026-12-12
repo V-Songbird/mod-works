@@ -11,11 +11,12 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
 import type { Collection, Rarity, Trophies, View } from '../types'
-import { assembledOf, CREATURES, PARTS, wholeOf } from './catalog'
-import type { Creature, Fossil, Part } from './catalog'
-import { gradeOf } from './dig'
+import { assembledOf, BIOMES, CREATURES, PARTS, wholeOf } from './catalog'
+import type { Biome, Creature, Fossil, Part } from './catalog'
+import { gradeOf, isSetDone, setGrade } from './dig'
 import type { EN } from './register'
 import { artSvg, slotSvg } from './scene'
+import { MUSEUM_SLOTS, museumFilled, museumOf, specimenOf } from './variants'
 
 /** The theme key each rarity is written in. */
 const RARITY_COLOR: Record<Rarity, 'subtle' | 'suggestion' | 'merged' | 'warning' | 'success'> = {
@@ -58,6 +59,9 @@ export async function drawPane($: EngineInterface, e: { surface: string | null; 
   const casePer = isRail ? 2 : per
   const counts: Collection = v.parts
   const owned = Object.keys(counts).length
+  // The best condition and the morph of every part owned, worked out from the counts, never stored.
+  const spec = new Map(PARTS.map(x => [x.id, specimenOf(x.id, counts[x.id])]))
+  const museum = museumOf(counts)
   const partsOf = (id: string) => PARTS.filter(x => x.creature === id)
   const haveOf = (id: string) => partsOf(id).filter(x => counts[x.id]).length
   const lastOf = (id: string) => Math.max(-1, ...partsOf(id).map(x => counts[x.id]?.firstFoundAt ?? -1))
@@ -99,8 +103,15 @@ export async function drawPane($: EngineInterface, e: { surface: string | null; 
   // Assemble shows once: in the detail when it is open, else on the card.
   const state = (c: Creature) => (c.id === digId ? pill(S.digPill, 'suggestion') : isReady(c) && sel?.id !== c.id ? assembleButton(c) : null)
   const marks = (c: Creature) => partsOf(c.id).map(x => (counts[x.id] ? '■' : '□')).join('')
-  const partSvg = (x: Part, width: number, height: number) =>
-    counts[x.id] ? <ui.Svg key={x.id} source={artSvg(x, true)} alt={S.name(x)} width={width} height={height} /> : <ui.Svg key={x.id} source={slotSvg()} alt={S.missingAlt(S.partName(x))} width={width} height={height} />
+  // A part owned is drawn in amber when one of its copies is the morph.
+  const partSvg = (x: Part, width: number, height: number) => {
+    const s = spec.get(x.id)
+    return s ? (
+      <ui.Svg key={x.id} source={artSvg(x, true, s.isMorph)} alt={s.isMorph ? `${S.name(x)}, ${S.morph}` : S.name(x)} width={width} height={height} />
+    ) : (
+      <ui.Svg key={x.id} source={slotSvg()} alt={S.missingAlt(S.partName(x))} width={width} height={height} />
+    )
+  }
 
   const tile = (c: Creature) => {
     const ps = partsOf(c.id)
@@ -178,6 +189,7 @@ export async function drawPane($: EngineInterface, e: { surface: string | null; 
                 <Box key={x.id} flexDirection="column" alignItems="center">
                   {svg ? partSvg(x, isRail ? 48 : 64, isRail ? 26 : 35) : null}
                   <Text size="footnote" color={counts[x.id] ? undefined : 'subtle'}>{`${counts[x.id] ? '✓' : '○'} ${S.partName(x)}`}</Text>
+                  {spec.get(x.id) ? <Text size="footnote" color="subtle">{`${S.condition[spec.get(x.id)!.best]}${spec.get(x.id)!.isMorph ? ' ✦' : ''}`}</Text> : null}
                 </Box>
               ))}
             </Box>
@@ -186,6 +198,7 @@ export async function drawPane($: EngineInterface, e: { surface: string | null; 
             ) : null}
           </Box>
         )}
+        {inCase ? <Text size="footnote" color="subtle">{S.museumLine(ps.filter(x => museum.pristine.has(x.id)).length, ps.length, museum.morphs.has(c.id))}</Text> : null}
         <Box flexDirection="row" flexWrap="wrap" justifyContent="space-between" alignItems="center" columnGap={2} rowGap="sm">
           <Text size="footnote" color={lack.length ? 'warning' : 'subtle'} wrap="truncate-end">{lack.length ? `● ${note}` : note}</Text>
           {isReady(c) ? assembleButton(c) : null}
@@ -220,6 +233,18 @@ export async function drawPane($: EngineInterface, e: { surface: string | null; 
       {child}
     </Box>
   )
+  // A set is every creature of a biome in the case: its count while open, its lowest grade once complete.
+  const setRow = (b: Biome) => {
+    const done = isSetDone(t, b)
+    return (
+      <Box key={`set-${b.id}`} flexDirection="row" justifyContent="space-between" columnGap={1}>
+        <Text wrap="truncate-end">{S.biome(b)}</Text>
+        <Text size="footnote" weight={done ? 'medium' : undefined} color={done ? undefined : 'subtle'} tabular>
+          {done ? S.setComplete(S.grade[setGrade(counts, b)]!) : S.of(b.creatures.filter(id => t[id] !== undefined).length, b.creatures.length)}
+        </Text>
+      </Box>
+    )
+  }
   const textAction = (key: string, label: string, onPress: () => void) => (
     <Box key={`${key}-row`} flexDirection="row">
       <Button key={key} plain dimColor hover={{ underline: true }} label={label} onPress={onPress} />
@@ -240,6 +265,18 @@ export async function drawPane($: EngineInterface, e: { surface: string | null; 
           </Box>
           <Box flexDirection="column" gap="sm">{rows(caseShown, casePer, trophy, 'case')}</Box>
           {cased.length > casePer * 2 ? textAction('case-more', caseOpen ? S.showFewer : S.showAll(cased.length), () => void update($, isCaseOpen, x => !x).then(redraw)) : null}
+        </Box>
+      ) : null}
+      {cased.length ? (
+        <Box flexDirection="column" gap="xs">
+          <Box flexDirection="row" justifyContent="space-between" columnGap={1}>
+            <Text weight="semibold">{S.sets}</Text>
+            <Text size="footnote" color="subtle" tabular>{S.of(BIOMES.filter(b => isSetDone(t, b)).length, BIOMES.length)}</Text>
+          </Box>
+          {BIOMES.map(setRow)}
+          <Box {...card} borderColor="promptBorder" flexDirection="column">
+            <Progress label={S.museum} value={museumFilled(museum)} max={MUSEUM_SLOTS} valueText={S.of(museumFilled(museum), MUSEUM_SLOTS)} />
+          </Box>
         </Box>
       ) : null}
       {open.length ? (

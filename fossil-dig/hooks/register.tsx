@@ -11,12 +11,13 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Collection, Dig, Parts, Rarity, Size, Trophies, View } from '../types'
+import type { Collection, Condition, Dig, Parts, Rarity, Size, Trophies, View } from '../types'
 import { assembledOf, buriedOf, CREATURES, FIRST_PART, partNameOf, partOf, PARTS } from './catalog'
-import type { Creature, Fossil, Part } from './catalog'
-import { assemble, charsOf, collect, collectionOf, collectPart, countsOf, dig, digOf, findOf, freshDig, legacyDigOf, partsOf, rollPart, sessionsOf, shareAt, shelfOf, STEPS, stepOf, trophiesOf, withFind, withSession } from './dig'
+import type { Biome, Creature, Fossil, Part } from './catalog'
+import { assemble, biomeOf, charsOf, collect, collectionOf, collectPart, countsOf, dig, digOf, findOf, freshDig, isSetDone, legacyDigOf, partsOf, rollPart, sessionsOf, shareAt, shelfOf, STEPS, stepOf, trophiesOf, withFind, withSession } from './dig'
 import { drawPane } from './pane'
 import { sceneSvg } from './scene'
+import { variantOf } from './variants'
 
 const PLUGIN = 'fossil-dig'
 const SCENE = 'dune'
@@ -95,6 +96,15 @@ export const EN = {
   altDone: (name: string) => `A night dune with this session’s find: ${name}. A new session brings a new dig.`,
   done: (name: string) => `This session found: ${name}. A new session brings a new dig.`,
   statusDone: (name: string, found: number, total: number) => `Found ${name} · ${found}/${total} parts · a new session brings a new dig`,
+  toastPart: (name: string, rarity: string, condition: string, morph: string) => `You uncovered a fossil: ${name} (${rarity}), ${condition}${morph ? `, ${morph}` : ''}.`,
+  condition: { cracked: 'cracked', sound: 'sound', pristine: 'pristine' } as Record<Condition, string>,
+  morph: 'amber morph',
+  museum: 'Museum',
+  museumLine: (pristine: number, total: number, hasMorph: boolean) => `${pristine} of ${total} parts pristine · ${hasMorph ? 'amber morph found' : 'no amber morph yet'}`,
+  sets: 'Sets',
+  biome: (b: Biome): string => b.en,
+  setComplete: (grade: string) => `Complete · ${grade}`,
+  setToast: (name: string) => `Set complete: ${name}.`,
 }
 
 const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
@@ -147,6 +157,15 @@ export const ES: typeof EN = {
   altDone: name => `Una duna de noche con el hallazgo de esta sesión: ${name}. Una sesión nueva trae una nueva excavación.`,
   done: name => `Esta sesión encontró: ${name}. Una sesión nueva trae una nueva excavación.`,
   statusDone: (name, found, total) => `Encontraste ${name} · ${found}/${total} partes · una sesión nueva trae una nueva excavación`,
+  toastPart: (name, rarity, condition, morph) => `Descubriste un fósil: ${name} (${rarity}), ${condition}${morph ? `, ${morph}` : ''}.`,
+  condition: { cracked: 'con grietas', sound: 'en buen estado', pristine: 'impecable' },
+  morph: 'variante ámbar',
+  museum: 'Museo',
+  museumLine: (pristine, total, hasMorph) => `${pristine} de ${total} partes impecables · ${hasMorph ? 'variante ámbar encontrada' : 'aún sin variante ámbar'}`,
+  sets: 'Conjuntos',
+  biome: b => b.es,
+  setComplete: grade => `Completo · ${grade}`,
+  setToast: name => `Conjunto completo: ${name}.`,
 }
 
 /**
@@ -269,14 +288,15 @@ async function assembleCreature($: EngineInterface, id: string): Promise<void> {
   })
   await update($, trophies, () => t)
   const c = CREATURES.find(x => x.id === id)
-  if (isMade && c) await showAssembled($, c)
+  const set = biomeOf(id)
+  if (isMade && c) await showAssembled($, c, set && isSetDone(t, set) ? set : undefined)
   else $.ui.invalidate('ui.render')
 }
 
-/** A creature just assembled: a toast, and the whole creature on the sand for a few seconds. */
-async function showAssembled($: EngineInterface, c: Creature): Promise<void> {
+/** A creature just assembled: a toast (that also says so when it completed its biome's set), and the whole creature on the sand for a few seconds. */
+async function showAssembled($: EngineInterface, c: Creature, completed?: Biome): Promise<void> {
   const S = await stringsOf($)
-  $.ui.toast(S.assembledToast(S.creature(c)))
+  $.ui.toast(completed ? `${S.assembledToast(S.creature(c))} ${S.setToast(S.biome(completed))}` : S.assembledToast(S.creature(c)))
   await moment($, '', c.id)
 }
 
@@ -353,14 +373,18 @@ async function flushOnce($: EngineInterface): Promise<void> {
   }
   const v = viewOf(d, p, c)
   await update($, view, () => v)
-  if (uncovered) await show($, uncovered)
+  if (uncovered) await show($, uncovered, countsOf(p, c)[uncovered.id])
   await redraw($, Boolean(uncovered))
 }
 
-/** A part just uncovered: a toast, and the part lying whole on the sand for a few seconds. */
-async function show($: EngineInterface, f: Fossil): Promise<void> {
+/**
+ * A part just uncovered: a toast that names the copy's condition and morph, and the part lying whole on the sand for a
+ * few seconds. `copy` is the part's count with this find in it, which says which copy this is.
+ */
+async function show($: EngineInterface, f: Fossil, copy?: { count: number; firstFoundAt: number }): Promise<void> {
   const S = await stringsOf($)
-  $.ui.toast(S.toast(S.name(f), S.rarity[f.rarity]))
+  const v = copy && partOf(f.id) ? variantOf(f.id, copy.count, copy.firstFoundAt) : undefined
+  $.ui.toast(v ? S.toastPart(S.name(f), S.rarity[f.rarity], S.condition[v.condition], v.isMorph ? S.morph : '') : S.toast(S.name(f), S.rarity[f.rarity]))
   await moment($, f.id, '')
 }
 

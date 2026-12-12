@@ -1,7 +1,8 @@
 // The rules of the dig, as plain functions of the stored values and the time, so tests can pin them.
 import type { Collection, Dig, Parts, Sessions, Trophies } from '../types'
-import { BOOST, buriedOf, CREATURES, GRADES, LEGACY, LEGACY_NEED, legacyOf, MIGRATED, NEED, PARTS, partOf, STARTER, WEIGHT } from './catalog'
-import type { Fossil, Part } from './catalog'
+import { BIOMES, BOOST, buriedOf, CREATURES, GRADES, LEGACY, LEGACY_NEED, legacyOf, MIGRATED, MUSEUM_BOOST, NEED, PARTS, partOf, STARTER, WEIGHT } from './catalog'
+import type { Biome, Fossil, Part } from './catalog'
+import { museumNeeds } from './variants'
 
 /** After this long without typing, the sand starts to cover the fossil again. */
 export const GRACE_MS = 10 * 60_000
@@ -121,18 +122,29 @@ export function trophiesOf(v: unknown): Trophies {
 export const assemble = (t: Trophies, counts: Collection, creature: string, now: number): Trophies =>
   t[creature] !== undefined || !CREATURES.some(c => c.id === creature) || gradeOf(counts, creature) < 1 ? t : { ...t, [creature]: now }
 
+/** The biome a creature belongs to. */
+export const biomeOf = (creature: string): Biome | undefined => BIOMES.find(b => b.creatures.includes(creature))
+
+/** A set is complete when every creature of its biome is in the trophy case. */
+export const isSetDone = (t: Trophies, b: Biome): boolean => b.creatures.every(id => t[id] !== undefined)
+
+/** A set's grade: the lowest grade among its creatures, so a gold set is a gold case for its biome. */
+export const setGrade = (counts: Collection, b: Biome): number => Math.min(...b.creatures.map(id => gradeOf(counts, id)))
+
 /**
  * Each part's weight in the next roll, in PARTS order: its creature's rarity weight, BOOST times while the case needs
- * it for its next grade, and STARTER times for the first creature's parts until any creature is complete.
+ * it for its next grade, and STARTER times for the first creature's parts until any creature is complete. Once the
+ * case is gold the grades have nothing left to need, and MUSEUM_BOOST times goes to the parts the museum still needs.
  */
 export function weightsOf(counts: Collection): number[] {
   const grades = CREATURES.map(c => gradeOf(counts, c.id))
   const caseGrade = Math.min(...grades)
   const noTrophy = grades.every(g => g === 0)
   const first = CREATURES[0]!.id
+  const museum = caseGrade >= GRADES ? museumNeeds(counts) : undefined
   return PARTS.map(p => {
-    const needed = (counts[p.id]?.count ?? 0) <= caseGrade && caseGrade < GRADES
-    return WEIGHT[p.rarity] * (needed ? BOOST : 1) * (noTrophy && p.creature === first ? STARTER : 1)
+    const boost = museum ? (museum.has(p.id) ? MUSEUM_BOOST : 1) : (counts[p.id]?.count ?? 0) <= caseGrade ? BOOST : 1
+    return WEIGHT[p.rarity] * boost * (noTrophy && p.creature === first ? STARTER : 1)
   })
 }
 

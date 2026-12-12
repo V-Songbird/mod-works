@@ -7,6 +7,9 @@ A dig site behind the conversation in the Claude desktop app. A part of a prehis
 - **Type as usual.** Every character you type or paste into the prompt box moves sand off the part, at most 40 characters for one paste.
 - **Creatures in parts.** 10 creatures, 51 parts, from a trilobite's head to a sauropod's neck and a Jurassic rubber duck's squeaker. Your collection shows which parts of each creature you have and which are missing.
 - **Trophy case.** Once you own every part of a creature, an Assemble button in your collection puts it in your trophy case, drawn as one skeleton, and the dune shows it for a moment. Assembling keeps the parts; duplicates raise its grade from bronze to silver and gold.
+- **Condition and amber morphs.** Every part you uncover comes out cracked, sound or, now and then, pristine, and a few are amber morphs, drawn in amber. Your collection keeps the best condition of each part you own, so duplicates are worth keeping.
+- **Sets.** The ten creatures live in three biomes: seas, plains, and sky and pond. Put every creature of a biome in your case and its set is complete, at the lowest grade among them.
+- **The museum.** Once your case is gold, the dune goes on burying the parts your museum still lacks: a pristine copy of every part, and an amber morph of every creature, 61 places in all. It is a long way after gold.
 - **Size sets the effort.** A small part takes about 200 characters, a medium one 500, a large one 1,200 and a colossal one 2,500.
 - **Rarity.** Common, rare, epic, legendary and absurd. Parts your collection still needs turn up more often, and a new collection starts with the trilobite.
 - **The sand comes back.** After 10 minutes without typing, the sand slowly covers an unfinished part again, a whole part in 8 hours. The parts in your collection stay.
@@ -21,7 +24,7 @@ Nothing you found is lost. Eleven of the 24 first-season fossils are now creatur
 
 ## Use
 
-- `/fosiles` opens your collection in a pane: your trophy case first, then the creatures in progress, the ones ready to assemble leading. Press a creature’s name to see its parts found and missing.
+- `/fosiles` opens your collection in a pane: your trophy case first, then your sets and the museum, then the creatures in progress, the ones ready to assemble leading. Press a creature’s name to see its parts found and missing, and the condition of each.
 - `/fosiles off` hides the dune and brings back the app's own look; your dig goes on. `/fosiles on` brings the dune back.
 
 The dune shows in the desktop app, in dark mode by night and in light mode by moonlight. In the terminal the dig is a line under the prompt.

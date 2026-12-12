@@ -226,14 +226,15 @@ export function sceneSvg(fossil: Fossil, share: number, found: boolean): string 
  * `chip` is drawn flat, since shading turns to mud at a few pixels; a card gives the bone its volume and a shadow, with
  * no filter, since the pane draws many at once.
  */
-export function artSvg(fossil: Fossil, chip = false): string {
+export function artSvg(fossil: Fossil, chip = false, isMorph = false): string {
   const p = PALETTE.night
   return (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 120">' +
-    // `.g` is a part not found yet, drawn faint inside a creature drawn whole.
+    // `.g` is a part not found yet, drawn faint inside a creature drawn whole; `.mo` is the amber morph, a chip's bone
+    // drawn in the palette's amber.
     `<style>${css(p)}.g{opacity:.16}` +
     (chip
-      ? `</style><rect class="near" width="220" height="120" rx="16"/><g transform="translate(10 10)">${fossil.art}</g>`
+      ? `${isMorph ? `.mo .b,.mo .t{stroke:${p.amber}}.mo .f{fill:${p.amber}}` : ''}</style><rect class="near" width="220" height="120" rx="16"/><g${isMorph ? ' class="mo"' : ''} transform="translate(10 10)">${fossil.art}</g>`
       : `${lightCss(p)}.f{fill:url(#fd-vol)}.sh{opacity:.5}</style>` +
         `<defs><g id="fd-art">${fossil.art}</g>${VOLUME}${SHADE}</defs><rect class="near" width="220" height="120" rx="16"/>` +
         '<g class="sh" transform="translate(7 13)"><use href="#fd-art" filter="url(#fd-shade)"/></g><use href="#fd-art" transform="translate(10 10)"/>') +
