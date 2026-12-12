@@ -12,10 +12,11 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { Collection, Dig, Parts, Rarity, Size, Trophies, View } from '../types'
-import { buriedOf, CREATURES, FIRST_PART, LEGACY, partNameOf, partOf, PARTS, RARITIES, SIZES, wholeOf } from './catalog'
+import { assembledOf, buriedOf, CREATURES, FIRST_PART, partNameOf, partOf, PARTS } from './catalog'
 import type { Creature, Fossil, Part } from './catalog'
-import { assemble, charsOf, collect, collectionOf, collectPart, countsOf, dig, digOf, findOf, freshDig, gradeOf, legacyDigOf, partsOf, rollPart, sessionsOf, shareAt, shelfOf, STEPS, stepOf, trophiesOf, withFind, withSession } from './dig'
-import { artSvg, sceneSvg } from './scene'
+import { assemble, charsOf, collect, collectionOf, collectPart, countsOf, dig, digOf, findOf, freshDig, legacyDigOf, partsOf, rollPart, sessionsOf, shareAt, shelfOf, STEPS, stepOf, trophiesOf, withFind, withSession } from './dig'
+import { drawPane } from './pane'
+import { sceneSvg } from './scene'
 
 const PLUGIN = 'fossil-dig'
 const SCENE = 'dune'
@@ -56,14 +57,28 @@ export const EN = {
   name: (f: Fossil): string => f.en,
   creature: (c: Creature): string => c.en,
   partName: (p: Part): string => partNameOf(p).en,
-  count: (found: number, total: number) => `${found} of ${total} parts found`,
-  digging: (size: string, pct: number) => `Digging a ${size} fossil: ${pct}% uncovered.`,
-  owned: (name: string, found: number, total: number) => `${name}: ${found} of ${total} parts`,
-  missing: (names: string) => `Missing: ${names}.`,
-  shelf: 'First season',
-  shelfNote: 'Fossils from the first season, no longer buried.',
-  none: 'Nothing found yet: type to dig up your first fossil.',
-  times: (n: number) => (n === 1 ? 'found once' : `found ${n} times`),
+  partsFound: 'Parts found',
+  of: (n: number, total: number) => `${n} of ${total}`,
+  partsOf: (n: number, total: number) => `${n} of ${total} parts`,
+  digLabel: (size: string) => `Digging a ${size} fossil`,
+  digPill: 'Digging',
+  hint: 'Type in the prompt box to dig. Each part you uncover lands here.',
+  inProgress: 'In progress',
+  readyCount: (n: number) => `${n} ready to assemble`,
+  showAll: (n: number) => `Show all ${n} ▾`,
+  showFewer: 'Show fewer ▴',
+  notFound: (n: number) => `Not found yet · ${n} ▾`,
+  hideNotFound: 'Hide the ones not found ▴',
+  allCased: 'Every creature is in your case. Duplicates raise each grade, up to Gold.',
+  missing: (names: string) => `Missing: ${names}`,
+  missingAlt: (part: string) => `Missing: ${part}`,
+  partsAlt: (name: string, n: number, total: number) => `${name}, ${n} of ${total} parts`,
+  assembledAlt: (name: string) => `${name}, assembled`,
+  assembledGrade: (grade: string) => `Assembled · ${grade}`,
+  extras: (list: string) => `Extras toward the next grade: ${list}`,
+  nextGrade: 'Find a second set to reach the next grade.',
+  topGrade: 'Gold is the top grade.',
+  allFound: 'Every part found.',
   status: (size: string, pct: number, found: number, total: number) => `Digging a ${size} fossil, ${pct}% · ${found}/${total} parts`,
   toast: (name: string, rarity: string) => `You uncovered a fossil: ${name} (${rarity}).`,
   opened: 'Your fossil collection is open.',
@@ -72,9 +87,8 @@ export const EN = {
   off: 'The dune is hidden and the app’s own look is back. Your dig goes on.',
   notDrawn: (reason: string) => `Saved. This window does not draw the backdrop: ${reason}`,
   unknownArg: (arg: string) => `No such option: ${arg}. Use /fosiles, /fosiles on or /fosiles off.`,
-  assemble: (name: string) => `Assemble: ${name}`,
+  assemble: 'Assemble',
   case: 'Trophy case',
-  caseNote: 'Assembling keeps the parts: duplicates raise a trophy’s grade.',
   grade: ['Assembled', 'Bronze', 'Silver', 'Gold'] as readonly string[],
   assembledToast: (name: string) => `Assembled: ${name}. It is in your trophy case.`,
   altAssembled: (name: string) => `A night dune with a creature just assembled: ${name}`,
@@ -95,14 +109,28 @@ export const ES: typeof EN = {
   name: f => f.es,
   creature: c => capital(c.es),
   partName: p => partNameOf(p).es.toLowerCase(),
-  count: (found, total) => `${found} de ${total} partes encontradas`,
-  digging: (size, pct) => `Excavando un fósil ${size}: ${pct}% descubierto.`,
-  owned: (name, found, total) => `${name}: ${found} de ${total} partes`,
-  missing: names => `Faltan: ${names}.`,
-  shelf: 'Primera temporada',
-  shelfNote: 'Fósiles de la primera temporada; ya no se entierran.',
-  none: 'Aún no encuentras nada: escribe para desenterrar tu primer fósil.',
-  times: n => (n === 1 ? 'encontrado una vez' : `encontrado ${n} veces`),
+  partsFound: 'Partes encontradas',
+  of: (n, total) => `${n} de ${total}`,
+  partsOf: (n, total) => `${n} de ${total} partes`,
+  digLabel: size => `Excavando un fósil ${size}`,
+  digPill: 'Excavando',
+  hint: 'Escribe en el cuadro de mensaje para excavar. Cada parte que descubras aparece aquí.',
+  inProgress: 'En progreso',
+  readyCount: n => `${n} listas para armar`,
+  showAll: n => `Mostrar las ${n} ▾`,
+  showFewer: 'Mostrar menos ▴',
+  notFound: n => `Sin encontrar · ${n} ▾`,
+  hideNotFound: 'Ocultar las que no has encontrado ▴',
+  allCased: 'Todas las criaturas están en tu vitrina. Los duplicados suben cada grado, hasta Oro.',
+  missing: names => `Faltan: ${names}`,
+  missingAlt: part => `Falta: ${part}`,
+  partsAlt: (name, n, total) => `${name}, ${n} de ${total} partes`,
+  assembledAlt: name => `${name}, armado`,
+  assembledGrade: grade => `Armado · ${grade}`,
+  extras: list => `Extras para el siguiente grado: ${list}`,
+  nextGrade: 'Encuentra otro juego completo para subir de grado.',
+  topGrade: 'Oro es el grado más alto.',
+  allFound: 'Tienes todas las partes.',
   status: (size, pct, found, total) => `Excavando un fósil ${size}, ${pct}% · ${found}/${total} partes`,
   toast: (name, rarity) => `Descubriste un fósil: ${name} (${rarity}).`,
   opened: 'Tu colección de fósiles está abierta.',
@@ -111,9 +139,8 @@ export const ES: typeof EN = {
   off: 'La duna está oculta y vuelve el aspecto propio de la app. Tu excavación sigue.',
   notDrawn: reason => `Guardado. Esta ventana no dibuja el fondo: ${reason}`,
   unknownArg: arg => `No existe esa opción: ${arg}. Usa /fosiles, /fosiles on o /fosiles off.`,
-  assemble: name => `Armar: ${name}`,
+  assemble: 'Armar',
   case: 'Vitrina de trofeos',
-  caseNote: 'Armar conserva las partes: los duplicados suben el grado de un trofeo.',
   grade: ['Armado', 'Bronce', 'Plata', 'Oro'],
   assembledToast: name => `Armaste: ${name}. Ya está en tu vitrina de trofeos.`,
   altAssembled: name => `Una duna de noche con una criatura recién armada: ${name}`,
@@ -127,15 +154,6 @@ export const ES: typeof EN = {
  * add it here.
  */
 export const STRINGS: Record<string, typeof EN> = { en: EN, es: ES }
-
-/** The theme key each rarity is written in, in the collection. */
-const RARITY_COLOR: Record<Rarity, 'subtle' | 'suggestion' | 'merged' | 'warning' | 'success'> = {
-  common: 'subtle',
-  rare: 'suggestion',
-  epic: 'merged',
-  legendary: 'warning',
-  absurd: 'success',
-}
 
 const bare = (s: string): string => s.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase()
 
@@ -404,9 +422,6 @@ async function command($: EngineInterface, args: string): Promise<string> {
   return S.unknownArg(args.trim())
 }
 
-/** The first-season shelf, by size and then rarity. */
-const SHELF_ORDER = [...LEGACY].sort((a, b) => SIZES.indexOf(a.size) - SIZES.indexOf(b.size) || RARITIES.indexOf(a.rarity) - RARITIES.indexOf(b.rarity))
-
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const r = await next(e)
@@ -462,7 +477,7 @@ export const register: Register = on => {
     const [v, p, justFound, justMade, S] = await Promise.all([read($, view), read($, pending), read($, found), read($, assembled), stringsOf($)])
     const made = CREATURES.find(c => c.id === justMade)
     if (made) {
-      const whole = wholeOf(made)
+      const whole = assembledOf(made)
       return <ui.Svg source={sceneSvg(whole, 1, true)} alt={S.altAssembled(S.name(whole))} />
     }
     const shown = justFound ? buriedOf(justFound) : undefined
@@ -478,75 +493,11 @@ export const register: Register = on => {
   }).catch(($, e, next) => next(e))
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
-    const ui = $.ui.resolve(e)
-    const { Box, Button, Text } = ui
     const S = await stringsOf($)
     const [v, p, t, mine] = await Promise.all([read($, view), read($, pending), read($, trophies), read($, sessionFind)])
-    const had = mine ? buriedOf(mine) : undefined
-    const cased = CREATURES.filter(c => t[c.id] !== undefined)
-    const f = buriedOf(v.dig.fossil)!
     const pct = Math.floor(shareAt(v.dig, p, await $.clock.now()) * 100)
-    const owned = Object.keys(v.parts).length
-    const shelf = SHELF_ORDER.filter(x => v.shelf[x.id])
-    // One row for something found: its drawing, its name, and how often.
-    const row = (x: Fossil, count: number) => (
-      <Box key={x.id} flexDirection="row" columnGap="sm" alignItems="center">
-        {'Svg' in ui ? <ui.Svg source={artSvg(x)} alt={S.name(x)} width={66} height={36} /> : null}
-        <Box flexDirection="column" minWidth={0} flexShrink={1}>
-          <Text wrap="truncate-end">{S.name(x)}</Text>
-          <Text size="footnote" color={RARITY_COLOR[x.rarity]}>{`${S.rarity[x.rarity]} · ${S.size[x.size]} · ${S.times(count)}`}</Text>
-        </Box>
-      </Box>
-    )
-    return (
-      <Box flexDirection="column" rowGap="sm">
-        <Text bold>{S.count(owned, PARTS.length)}</Text>
-        <Text color="subtle">{had ? S.done(S.name(had)) : S.digging(S.size[f.size], pct)}</Text>
-        {owned === 0 && shelf.length === 0 ? <Text color="subtle">{S.none}</Text> : null}
-        {cased.length ? (
-          <Box flexDirection="column" rowGap="sm">
-            <Text bold>{S.case}</Text>
-            <Text size="footnote" color="subtle">{S.caseNote}</Text>
-            {cased.map(c => {
-              const whole = wholeOf(c)
-              return (
-                <Box key={whole.id} flexDirection="row" columnGap="sm" alignItems="center">
-                  {'Svg' in ui ? <ui.Svg source={artSvg(whole)} alt={S.name(whole)} width={66} height={36} /> : null}
-                  <Box flexDirection="column" minWidth={0} flexShrink={1}>
-                    <Text wrap="truncate-end">{S.name(whole)}</Text>
-                    <Text size="footnote" color={RARITY_COLOR[c.rarity]}>{`${S.rarity[c.rarity]} · ${S.grade[gradeOf(v.parts, c.id)]}`}</Text>
-                  </Box>
-                </Box>
-              )
-            })}
-          </Box>
-        ) : null}
-        {CREATURES.map(c => {
-          const ps = PARTS.filter(x => x.creature === c.id)
-          const have = ps.filter(x => v.parts[x.id])
-          const lack = ps.filter(x => !v.parts[x.id])
-          // The press reads the store again, so a part this view has not seen yet cannot assemble an incomplete creature.
-          const canAssemble = lack.length === 0 && t[c.id] === undefined
-          return (
-            <Box key={c.id} flexDirection="column" rowGap="sm">
-              <Text bold color={RARITY_COLOR[c.rarity]}>{S.owned(S.creature(c), have.length, ps.length)}</Text>
-              {canAssemble ? (
-                <Button key={`assemble-${c.id}`} variant="primary" label={S.assemble(S.creature(c))} onPress={() => assembleCreature($, c.id).catch(log($))} />
-              ) : null}
-              {have.map(x => row(x, v.parts[x.id]!.count))}
-              {lack.length ? <Text size="footnote" color="subtle">{S.missing(lack.map(S.partName).join(', '))}</Text> : null}
-            </Box>
-          )
-        })}
-        {shelf.length ? (
-          <Box flexDirection="column" rowGap="sm">
-            <Text bold>{S.shelf}</Text>
-            <Text size="footnote" color="subtle">{S.shelfNote}</Text>
-            {shelf.map(x => row(x, v.shelf[x.id]!.count))}
-          </Box>
-        ) : null}
-      </Box>
-    )
+    const had = mine ? buriedOf(mine) : undefined
+    return await drawPane($, e, { S, v, t, had, f: buriedOf(v.dig.fossil)!, pct, assemble: id => void assembleCreature($, id).catch(log($)) })
   })
 
   on('command.run', { command: COMMAND }, async ($, e) => {

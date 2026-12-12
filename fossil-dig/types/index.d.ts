@@ -62,6 +62,12 @@ declare module 'claude-code' {
       session: string
       /** The part or fossil this session uncovered, or '' while it still digs: one find per session. */
       sessionFind: string
+      /** The creature whose detail the pane shows, pressed in this window: '' the pane's choice, '-' none. */
+      picked: string
+      /** Whether the pane shows the whole trophy case, past its first two rows. */
+      isCaseOpen: boolean
+      /** Whether the pane lists the creatures not found yet one by one. */
+      isUnfoundOpen: boolean
     }
   }
 }

@@ -187,7 +187,14 @@ export function artSvg(fossil: Fossil): string {
   const p = PALETTE.night
   return (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 120">' +
-    `<style>${css(p)}</style>` +
+    // `.g` is a part not found yet, drawn faint inside a creature drawn whole.
+    `<style>${css(p)}.g{opacity:.16}</style>` +
     `<rect class="near" width="220" height="120" rx="16"/><g transform="translate(10 10)">${fossil.art}</g></svg>`
   )
 }
+
+/** An empty part slot in the collection: a dashed outline and a "?" in the text's own ink, so it reads in both modes. */
+export const slotSvg = (): string =>
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 120">' +
+  '<rect x="3" y="3" width="214" height="114" rx="16" fill="currentColor" fill-opacity=".04" stroke="currentColor" stroke-opacity=".28" stroke-width="4" stroke-dasharray="12 10"/>' +
+  '<text x="110" y="78" text-anchor="middle" font-size="52" font-family="system-ui,sans-serif" fill="currentColor" fill-opacity=".35">?</text></svg>'

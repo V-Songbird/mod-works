@@ -218,8 +218,9 @@ const r2 = (n: number): string => (Math.round(n * 100) / 100).toString()
 /**
  * A creature drawn whole for the trophy case and the dune: its parts' drawings in a grid inside the same 200 by 100
  * box, the strokes kept thick at the smaller scale. Its id is `trophy:<creature>`, never a part's or a 0.1.0 fossil's.
+ * Given `has`, a part it says is not owned is drawn faint (class `g`), so the collection shows what is missing.
  */
-export function wholeOf(c: Creature): Fossil {
+export function wholeOf(c: Creature, has?: (partId: string) => boolean): Fossil {
   const ps = PARTS.filter(p => p.creature === c.id)
   const cols = ps.length <= 3 ? ps.length : Math.ceil(ps.length / 2)
   const rows = Math.ceil(ps.length / cols)
@@ -233,11 +234,28 @@ export function wholeOf(c: Creature): Fossil {
       const y = (100 - rows * 100 * s) / 2 + row * 100 * s
       // The class sets a 5-unit stroke; at the grid's scale it is drawn 3 units wide, so the bones still read.
       const bones = p.art.replaceAll('class="b"', `class="b" style="stroke-width:${r2(3 / s)}"`)
-      return `<g transform="translate(${r2(x)} ${r2(y)}) scale(${r2(s)})">${bones}</g>`
+      return `<g${has && !has(p.id) ? ' class="g"' : ''} transform="translate(${r2(x)} ${r2(y)}) scale(${r2(s)})">${bones}</g>`
     })
     .join('')
   return { id: `trophy:${c.id}`, size: 'colossal', rarity: c.rarity, en: c.en, es: c.es.charAt(0).toUpperCase() + c.es.slice(1), art }
 }
+
+/**
+ * A creature assembled, drawn as one skeleton in the 200 by 100 box.
+ * The trilobite and the fish are their 0.1.0 drawings; a creature with none here is drawn by `wholeOf`.
+ */
+const SKELETONS: Readonly<Record<string, string>> = {
+  trilobite: LEGACY.find(f => f.id === 'trilobite')!.art,
+  fish: LEGACY.find(f => f.id === 'fish')!.art,
+  raptor:
+    '<path class="b" d="M12 38q34-12 72 6q26 6 50-4q10-12 16-18"/>' +
+    '<path class="b" d="M146 12q16-10 38-2q6 4 0 9q-18 6-38 1z"/><circle class="b" cx="166" cy="13" r="3"/><path class="b" d="M150 22q16 8 32 2"/>' +
+    '<path class="b" d="M96 46q-3 12 2 20M106 47q-3 12 2 20M116 46q-3 11 2 18M126 44q-3 8 2 14"/>' +
+    '<circle class="b" cx="86" cy="46" r="6"/><path class="b" d="M86 52l-8 18l12 14l-8 12M90 84l10 12M136 42l6 12l8 0"/>',
+}
+
+/** A creature as the trophy case shows it once assembled: its skeleton where one is drawn, else `wholeOf`. */
+export const assembledOf = (c: Creature): Fossil => (SKELETONS[c.id] ? { ...wholeOf(c), art: SKELETONS[c.id]! } : wholeOf(c))
 
 /** How many typed characters uncover a part of each size. */
 export const NEED: Record<Size, number> = { small: 200, medium: 500, large: 1200, colossal: 2500 }
