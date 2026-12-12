@@ -1,19 +1,20 @@
 // Fossil dig: a night dune behind the conversation in the desktop app. What the person types in the prompt box
 // uncovers a buried part of a creature, a bigger one taking longer; each part uncovered joins the collection, which
 // /fosiles opens in a pane. The dig and the collection keep across sessions in the store; while nobody types, the sand
-// slowly covers an unfinished part again. Only counts are kept, never what was typed. The terminal draws no backdrop,
-// so there the dig is a status line.
+// slowly covers an unfinished part again. The dig is shared by every session, but each session uncovers at most one
+// part: after its find it digs no more, and the next session goes on with the shared dig. Only counts are kept, never
+// what was typed. The terminal draws no backdrop, so there the dig is a status line.
 //
 // Store keys: `dig-2` the dig, `parts` the parts found since 0.2.0, `collection` the 0.1.0 fossils (a dig adopted from
-// 0.1.0 still ends in one, written there as 0.1.0 writes it), `trophies` the creatures assembled, and `dig`, the 0.1.0
-// dig, read once and never written.
+// 0.1.0 still ends in one, written there as 0.1.0 writes it), `trophies` the creatures assembled, `sessions` the
+// sessions that have had their find, and `dig`, the 0.1.0 dig, read once and never written.
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { Collection, Dig, Parts, Rarity, Size, Trophies, View } from '../types'
 import { buriedOf, CREATURES, FIRST_PART, LEGACY, partNameOf, partOf, PARTS, RARITIES, SIZES, wholeOf } from './catalog'
 import type { Creature, Fossil, Part } from './catalog'
-import { assemble, charsOf, collect, collectionOf, collectPart, countsOf, dig, digOf, freshDig, gradeOf, legacyDigOf, partsOf, rollPart, shareAt, shelfOf, STEPS, stepOf, trophiesOf, withFind } from './dig'
+import { assemble, charsOf, collect, collectionOf, collectPart, countsOf, dig, digOf, findOf, freshDig, gradeOf, legacyDigOf, partsOf, rollPart, sessionsOf, shareAt, shelfOf, STEPS, stepOf, trophiesOf, withFind, withSession } from './dig'
 import { artSvg, sceneSvg } from './scene'
 
 const PLUGIN = 'fossil-dig'
@@ -41,6 +42,8 @@ const found = atom({ plugin: 'fossil-dig', key: 'found' } as const, '')
 const trophies = atom({ plugin: 'fossil-dig', key: 'trophies' } as const, {} as Trophies, { shape: 'trophies-1' })
 const assembled = atom({ plugin: 'fossil-dig', key: 'assembled' } as const, '')
 const finds = atom({ plugin: 'fossil-dig', key: 'finds' } as const, 0)
+const session = atom({ plugin: 'fossil-dig', key: 'session' } as const, '')
+const sessionFind = atom({ plugin: 'fossil-dig', key: 'sessionFind' } as const, '')
 
 /** What the mod says, by language. English is the complete base. */
 export const EN = {
@@ -75,6 +78,9 @@ export const EN = {
   grade: ['Assembled', 'Bronze', 'Silver', 'Gold'] as readonly string[],
   assembledToast: (name: string) => `Assembled: ${name}. It is in your trophy case.`,
   altAssembled: (name: string) => `A night dune with a creature just assembled: ${name}`,
+  altDone: (name: string) => `A night dune with this session’s find: ${name}. A new session brings a new dig.`,
+  done: (name: string) => `This session found: ${name}. A new session brings a new dig.`,
+  statusDone: (name: string, found: number, total: number) => `Found ${name} · ${found}/${total} parts · a new session brings a new dig`,
 }
 
 const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
@@ -111,6 +117,9 @@ export const ES: typeof EN = {
   grade: ['Armado', 'Bronce', 'Plata', 'Oro'],
   assembledToast: name => `Armaste: ${name}. Ya está en tu vitrina de trofeos.`,
   altAssembled: name => `Una duna de noche con una criatura recién armada: ${name}`,
+  altDone: name => `Una duna de noche con el hallazgo de esta sesión: ${name}. Una sesión nueva trae una nueva excavación.`,
+  done: name => `Esta sesión encontró: ${name}. Una sesión nueva trae una nueva excavación.`,
+  statusDone: (name, found, total) => `Encontraste ${name} · ${found}/${total} partes · una sesión nueva trae una nueva excavación`,
 }
 
 /**
@@ -220,6 +229,9 @@ async function load($: EngineInterface): Promise<View> {
   }
   const t = trophiesOf(await $.store.get('trophies'))
   await update($, trophies, () => t)
+  // A find this session made stands even when writing it to `sessions` failed.
+  const had = findOf(sessionsOf(await $.store.get('sessions')), await read($, session))
+  await update($, sessionFind, was => had ?? was)
   const v = viewOf(d, parts, collection)
   return await update($, view, () => v)
 }
@@ -265,7 +277,9 @@ async function redraw($: EngineInterface, force = false): Promise<void> {
 async function showStatus($: EngineInterface): Promise<void> {
   if (!(await read($, isTerminal))) return
   const S = await stringsOf($)
-  const [v, p] = await Promise.all([read($, view), read($, pending)])
+  const [v, p, mine] = await Promise.all([read($, view), read($, pending), read($, sessionFind)])
+  const had = mine ? buriedOf(mine) : undefined
+  if (had) return $.ui.status(S.statusDone(S.name(had), Object.keys(v.parts).length, PARTS.length))
   const f = buriedOf(v.dig.fossil)!
   const pct = Math.floor(shareAt(v.dig, p, await $.clock.now()) * 100)
   $.ui.status(S.status(S.size[f.size], pct, Object.keys(v.parts).length, PARTS.length))
@@ -273,6 +287,8 @@ async function showStatus($: EngineInterface): Promise<void> {
 
 /** Characters typed in this session: kept until the next tick adds them to the stored dig. */
 async function typed($: EngineInterface, n: number): Promise<void> {
+  // A session that has had its find digs no more.
+  if (await read($, sessionFind)) return
   await update($, pending, p => p + n)
   await redraw($)
 }
@@ -294,6 +310,7 @@ async function flush($: EngineInterface): Promise<void> {
 async function flushOnce($: EngineInterface): Promise<void> {
   const chars = await read($, pending)
   if (chars <= 0) return
+  if (await read($, sessionFind)) return void (await update($, pending, () => 0))
   const now = await $.clock.now()
   const collection = collectionOf(await $.store.get('collection'))
   const parts = partsOf(await $.store.get('parts'))
@@ -308,6 +325,10 @@ async function flushOnce($: EngineInterface): Promise<void> {
   let c = collection
   if (uncovered) {
     const f = uncovered
+    // This session's one find: set here first, so no later tick digs again even if the write below fails.
+    await update($, sessionFind, () => f.id)
+    const id = await read($, session)
+    if (id) await change($, 'sessions', sessionsOf, was => withSession(was, id, f.id))
     // A part goes to `parts`; a 0.1.0 fossil to the 0.1.0 collection, as 0.1.0 writes it.
     if (partOf(f.id)) p = await change($, 'parts', partsOf, was => collectPart(was, f.id, now))
     else c = await change($, 'collection', collectionOf, was => collect(was, f, now))
@@ -351,6 +372,8 @@ async function setTheme($: EngineInterface) {
 async function start($: EngineInterface, surface: string | null): Promise<void> {
   const language = await languageOf($, surface)
   await update($, lang, () => language)
+  const id = await $.session.id().catch(err => (log($)(err), ''))
+  await update($, session, () => (typeof id === 'string' ? id : ''))
   await update($, isTerminal, () => surface === 'terminal')
   const prefs: unknown = await $.store.get('prefs')
   const on = !(prefs && typeof prefs === 'object' && (prefs as { isOn?: unknown }).isOn === false)
@@ -444,6 +467,9 @@ export const register: Register = on => {
     }
     const shown = justFound ? buriedOf(justFound) : undefined
     if (shown) return <ui.Svg source={sceneSvg(shown, 1, true)} alt={S.altFound(S.name(shown))} />
+    // A session that has had its find keeps it on the sand, whole.
+    const mine = buriedOf(await read($, sessionFind))
+    if (mine) return <ui.Svg source={sceneSvg(mine, 1, true)} alt={S.altDone(S.name(mine))} />
     const f = buriedOf(v.dig.fossil)!
     const share = shareAt(v.dig, p, await $.clock.now())
     // Drawn at the step, so the picture changes only when the step moves.
@@ -455,7 +481,8 @@ export const register: Register = on => {
     const ui = $.ui.resolve(e)
     const { Box, Button, Text } = ui
     const S = await stringsOf($)
-    const [v, p, t] = await Promise.all([read($, view), read($, pending), read($, trophies)])
+    const [v, p, t, mine] = await Promise.all([read($, view), read($, pending), read($, trophies), read($, sessionFind)])
+    const had = mine ? buriedOf(mine) : undefined
     const cased = CREATURES.filter(c => t[c.id] !== undefined)
     const f = buriedOf(v.dig.fossil)!
     const pct = Math.floor(shareAt(v.dig, p, await $.clock.now()) * 100)
@@ -474,7 +501,7 @@ export const register: Register = on => {
     return (
       <Box flexDirection="column" rowGap="sm">
         <Text bold>{S.count(owned, PARTS.length)}</Text>
-        <Text color="subtle">{S.digging(S.size[f.size], pct)}</Text>
+        <Text color="subtle">{had ? S.done(S.name(had)) : S.digging(S.size[f.size], pct)}</Text>
         {owned === 0 && shelf.length === 0 ? <Text color="subtle">{S.none}</Text> : null}
         {cased.length ? (
           <Box flexDirection="column" rowGap="sm">

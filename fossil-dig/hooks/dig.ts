@@ -1,5 +1,5 @@
 // The rules of the dig, as plain functions of the stored values and the time, so tests can pin them.
-import type { Collection, Dig, Parts, Trophies } from '../types'
+import type { Collection, Dig, Parts, Sessions, Trophies } from '../types'
 import { BOOST, buriedOf, CREATURES, GRADES, LEGACY, LEGACY_NEED, legacyOf, MIGRATED, NEED, PARTS, partOf, STARTER, WEIGHT } from './catalog'
 import type { Fossil, Part } from './catalog'
 
@@ -177,6 +177,22 @@ export function dig(d: Dig, chars: number, now: number, roll: (found: Fossil) =>
   const found = buriedOf(d.fossil)!
   return { dig: freshDig(roll(found), now), found }
 }
+
+/** How many finished sessions the store remembers: the oldest drop off. */
+export const SESSIONS_KEPT = 64
+
+/** The stored finished sessions, read by shape: `[sessionId, foundId]` pairs, oldest first. */
+export function sessionsOf(v: unknown): Sessions {
+  if (!Array.isArray(v)) return []
+  return v.filter((e): e is [string, string] => Array.isArray(e) && e.length === 2 && typeof e[0] === 'string' && e[0] !== '' && typeof e[1] === 'string')
+}
+
+/** What session `id` found, or undefined while it still digs. */
+export const findOf = (s: Sessions, id: string): string | undefined => (id ? s.find(e => e[0] === id)?.[1] : undefined)
+
+/** The finished sessions with `id` finished on `found`: kept as it was when `id` already found, else the newest SESSIONS_KEPT. */
+export const withSession = (s: Sessions, id: string, found: string): Sessions =>
+  !id || findOf(s, id) !== undefined ? s : [...s, [id, found] as [string, string]].slice(-SESSIONS_KEPT)
 
 /** The stored parts and 0.1.0 collection with one find added where it belongs: a part to `parts`, a 0.1.0 fossil to the collection. */
 export const withFind = (parts: Parts, c: Collection, f: Fossil, now: number): { parts: Parts; collection: Collection } =>

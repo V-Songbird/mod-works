@@ -24,6 +24,12 @@ export type Parts = Record<string, [number, number]>
 export type Trophies = Record<string, number>
 
 /**
+ * The sessions that have uncovered their one part, under the store key `sessions`: `[sessionId, foundId]` pairs, oldest
+ * first, the newest 64 kept. A session in it digs no more; the next session goes on with the shared dig.
+ */
+export type Sessions = [string, string][]
+
+/**
  * What this session last read from the store: the dig, every part's count with the 0.1.0 fossils that became parts
  * added in, and the 0.1.0 fossils that did not (the first-season shelf).
  */
@@ -52,6 +58,10 @@ declare module 'claude-code' {
       assembled: string
       /** How many finds and assemblies this session has shown, so only the newest one's timer takes it back. */
       finds: number
+      /** This session's id, or '' where the engine gives none. */
+      session: string
+      /** The part or fossil this session uncovered, or '' while it still digs: one find per session. */
+      sessionFind: string
     }
   }
 }

@@ -10,6 +10,7 @@ A dig site behind the conversation in the Claude desktop app. A part of a prehis
 - **Size sets the effort.** A small part takes about 200 characters, a medium one 500, a large one 1,200 and a colossal one 2,500.
 - **Rarity.** Common, rare, epic, legendary and absurd. Parts your collection still needs turn up more often, and a new collection starts with the trilobite.
 - **The sand comes back.** After 10 minutes without typing, the sand slowly covers an unfinished part again, a whole part in 8 hours. The parts in your collection stay.
+- **One find per session.** Each session uncovers at most one part. Once it has its find, the dune keeps showing it and that session digs no more; a new session picks up the dig where it was.
 - **It keeps.** Your dig and your collection carry over between sessions and conversations, and two windows typing at once both count.
 
 Only the number of characters you type counts. What you write is never kept.
