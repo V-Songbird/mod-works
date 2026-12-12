@@ -6,7 +6,7 @@ import type { Fossil } from './catalog'
 /** Night first, and a moonlit variant the scene takes in the app's light mode. */
 export const PALETTE = {
   night: { sky: '#15141b', far: '#211f28', mid: '#2a2832', near: '#34313d', pit: '#0b0a0f', bone: '#e8e2d4', amber: '#c98a2b', grain: '#8d8798' },
-  moonlit: { sky: '#dcd8e4', far: '#cdc7d3', mid: '#bfb8c6', near: '#aca4b4', pit: '#4a4452', bone: '#fbf7ee', amber: '#c98a2b', grain: '#7c7486' },
+  moonlit: { sky: '#e6e2ec', far: '#d2ccd9', mid: '#b8b0c2', near: '#968ca3', pit: '#2c2735', bone: '#fbf7ee', amber: '#c98a2b', grain: '#7c7486' },
 } as const
 
 type Palette = (typeof PALETTE)['night'] | (typeof PALETTE)['moonlit']
@@ -16,9 +16,12 @@ const css = (p: Palette): string =>
   `.b,.t{fill:none;stroke:${p.bone};stroke-width:5;stroke-linecap:round;stroke-linejoin:round}.t{stroke-width:3}.f{fill:${p.bone}}` +
   `.a{fill:${p.amber};opacity:.85}.grain{fill:${p.grain}}.spoil{fill:${p.grain};opacity:.35}.star,.moon,.glow{fill:${p.bone}}`
 
-/** The light's colors, for a drawing that is shaded: a bone lit toward the moon at the upper right, grain on its far side. */
+/**
+ * The light's colors, for a drawing that is shaded: a bone lit toward the moon at the upper right, the night's grain on
+ * its far side (the moonlit grain is as dark as the pit, so the far edge of a bone would sink into it).
+ */
 const lightCss = (p: Palette): string =>
-  `.vh{stop-color:${PALETTE.moonlit.bone}}.vm{stop-color:${PALETTE.night.bone}}.vs{stop-color:${p.grain}}` +
+  `.vh{stop-color:${PALETTE.moonlit.bone}}.vm{stop-color:${PALETTE.night.bone}}.vs{stop-color:${PALETTE.night.grain}}` +
   `.fl-sh{flood-color:${p.pit}}.fl-lit{flood-color:${PALETTE.moonlit.bone}}.lt{lighting-color:${PALETTE.moonlit.bone}}`
 
 /** A bone's volume as a gradient for each filled shape: brightest toward the moon, darkening to the far edge. */
@@ -33,7 +36,7 @@ const VOLUME =
  */
 const SHADE =
   '<filter id="fd-shade" x="-10%" y="-15%" width="120%" height="130%">' +
-  '<feFlood class="fl-sh"/><feComposite in2="SourceAlpha" operator="in"/><feGaussianBlur stdDeviation="2.4"/></filter>'
+  '<feFlood class="fl-sh"/><feComposite in2="SourceAlpha" operator="in"/><feGaussianBlur stdDeviation="3.4"/></filter>'
 const SURFACE =
   SHADE +
   '<filter id="fd-moon"><feFlood class="fl-lit"/><feComposite in2="SourceAlpha" operator="in"/></filter>' +
@@ -60,12 +63,12 @@ const sceneCss = (p: Palette): string =>
 const STYLE =
   `<style>${css(PALETTE.night)}${sceneCss(PALETTE.night)}` +
   `.star{opacity:.45}.star.hi{opacity:.75}.moon{opacity:.6}.glow{opacity:.1}.zen{stop-opacity:.8}.hor{stop-opacity:.7}` +
-  `.band{opacity:1}.rip{opacity:.18}.crest{opacity:.14}.dot{opacity:.22}.crater{opacity:.35}.sh{opacity:.55}` +
+  `.band{opacity:1}.rip{opacity:.18}.crest{opacity:.14}.dot{opacity:.22}.crater{opacity:.35}.sh{opacity:.42}` +
   `.lit{opacity:.9}.f{fill:url(#fd-vol)}` +
   `.spoil{opacity:.5}.cap{opacity:.25}.clump{opacity:.3}.tool{opacity:.7}.blade{opacity:.6}` +
   `@media (prefers-color-scheme: light){${css(PALETTE.moonlit)}${sceneCss(PALETTE.moonlit)}` +
-  `.star,.star.hi,.band,.lit{opacity:0}.f{fill:url(#fd-vol)}.moon{opacity:.75}.glow{opacity:.3}.zen{stop-opacity:.22}.hor{stop-opacity:.35}` +
-  `.rip{opacity:.3}.crest{opacity:.22}.dot{opacity:.28}.crater{opacity:.3}.sh{opacity:.3}.cap{opacity:.35}.clump{opacity:.4}}</style>`
+  `.star,.star.hi,.band,.lit{opacity:0}.f{fill:url(#fd-vol)}.moon{opacity:.75}.glow{opacity:.2}.zen{stop-opacity:.12}.hor{stop-opacity:.35}` +
+  `.rip{opacity:.3}.crest{opacity:.22}.dot{opacity:.28}.crater{opacity:.3}.sh{opacity:.26}.cap{opacity:.35}.clump{opacity:.4}}</style>`
 
 const r1 = (n: number): string => (Math.round(n * 10) / 10).toString()
 
@@ -184,7 +187,8 @@ export function sceneSvg(fossil: Fossil, share: number, found: boolean): string 
     .map(t => `<path class="rip" d="M${r1(x0 + (x1 - x0) * t)} ${r1(sand + 22)}Q${r1(x0 + (x1 - x0) * (t + 0.06))} ${r1(sand + 17)} ${r1(x0 + (x1 - x0) * (t + 0.12))} ${r1(sand + 22)}"/>`)
     .join('')
   const at = (dx: number, dy: number): string => `translate(${r1(cx - w / 2 + dx)} ${r1(top + dy)}) scale(${r1(s)})`
-  const mound = `M0 1000V${r1(top + 10)}Q${r1(cx)} ${r1(top - 30)} ${r1(x1 + 120)} ${r1(top + 40)}Q${r1(x1 + 260)} ${r1(top + 90)} ${r1(x1 + 320)} 1000Z`
+  // The mound's crest passes about 12 above the pit's far rim (top - 8), so the rim never rises over its edge.
+  const mound = `M0 1000V${r1(top + 10)}Q${r1(cx)} ${r1(top - 65)} ${r1(x1 + 120)} ${r1(top + 40)}Q${r1(x1 + 260)} ${r1(top + 90)} ${r1(x1 + 320)} 1000Z`
   const dig =
     // The drawing is written once and used three times; its lighting lives here, ahead of the dig it is measured by.
     `<defs><g id="fd-art">${fossil.art}</g>${VOLUME}${SURFACE}</defs>` +
@@ -196,10 +200,10 @@ export function sceneSvg(fossil: Fossil, share: number, found: boolean): string 
       ? `<ellipse class="pit" cx="${cx}" cy="${r1(cy + 6)}" rx="${r1(rx)}" ry="${r1(ry)}" opacity="${r1(0.15 + shown * 0.35)}"/>` +
         `<g clip-path="url(#fd-pit)">${strata}</g>`
       : '') +
-    (found ? `<ellipse class="glow" cx="${cx}" cy="${cy}" rx="${r1(w / 2 + 28)}" ry="${r1(h / 2 + 26)}"/>` : '') +
+    (found ? `<ellipse class="glow" cx="${cx}" cy="${cy}" rx="${r1(w / 2 + 30)}" ry="${r1(h / 2 + 16)}"/>` : '') +
     // The moon stands to the upper right: the bone's soft shadow falls down and left, a moonlit silhouette just under
     // the bone shows only along its moonward edges, and the bone itself is lit in relief.
-    `<g class="sh" transform="${at(-5, 6)}"><use href="#fd-art" filter="url(#fd-shade)"/></g>` +
+    `<g class="sh" transform="${at(-3, 4)}"><use href="#fd-art" filter="url(#fd-shade)"/></g>` +
     `<g class="lit" transform="${at(1.2, -1.6)}"><use href="#fd-art" filter="url(#fd-moon)"/></g>` +
     `<g transform="${at(0, 0)}"><use href="#fd-art" filter="url(#fd-relief)"/></g>` +
     `<path class="near" d="M${r1(x0)} ${r1(sand)}Q${r1(x0 + (x1 - x0) / 4)} ${r1(sand - 8)} ${r1((x0 + x1) / 2)} ${r1(sand)}T${r1(x1)} ${r1(sand)}V1000H${r1(x0)}Z"/>` +

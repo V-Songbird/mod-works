@@ -471,8 +471,8 @@ const pterosaur = (): Pose => {
   return {
     parts: {
       skull: skull([100, 34], -70, 40, 11, { snout: 0.14, dome: 0.1, crown: 0.25, orbit: [0.22, -0.08, 0.22], fen: [0.48, 0.02, 0.14, 0.22] }),
-      // A broad sail of a crest from the back of the skull, ribbed.
-      crest: [fill([['M', [94, 36]], ['Q', [70, 4], [58, 12]], ['Q', [62, 28], [86, 42]], ['Z']], [...lens([86, 32], [74, 22], [66, 16], 1.1), ...lens([84, 38], [72, 30], [62, 22], 1.1)])],
+      // A slim blade swept back from the skull to a sharp point, solid: veins in it read as a leaf.
+      crest: [fill([['M', [95, 35]], ['Q', [78, 22], [54, 6]], ['Q', [70, 32], [90, 42]], ['Z']])],
       'wing-left': wing,
       'wing-right': mirrorX(wing, 100),
       body: [
