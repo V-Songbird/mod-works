@@ -1,4 +1,5 @@
-// The night dune behind the conversation, and the small drawings in the collection. Every color of both is in PALETTE.
+// The night dune behind the conversation, and the small drawings in the collection. Every color of both is in PALETTE:
+// the detail (sky depth, ripples, strata, the spoil heap, moonlight) is drawn from those colors at an opacity.
 import { SCALE } from './catalog'
 import type { Fossil } from './catalog'
 
@@ -8,45 +9,110 @@ export const PALETTE = {
   moonlit: { sky: '#dcd8e4', far: '#cdc7d3', mid: '#bfb8c6', near: '#aca4b4', pit: '#4a4452', bone: '#fbf7ee', amber: '#c98a2b', grain: '#7c7486' },
 } as const
 
-const css = (p: (typeof PALETTE)['night'] | (typeof PALETTE)['moonlit']): string =>
+type Palette = (typeof PALETTE)['night'] | (typeof PALETTE)['moonlit']
+
+const css = (p: Palette): string =>
   `.sky{fill:${p.sky}}.far{fill:${p.far}}.mid{fill:${p.mid}}.near{fill:${p.near}}.pit{fill:${p.pit}}` +
   `.b{fill:none;stroke:${p.bone};stroke-width:5;stroke-linecap:round;stroke-linejoin:round}.f{fill:${p.bone}}` +
   `.a{fill:${p.amber};opacity:.85}.grain{fill:${p.grain}}.spoil{fill:${p.grain};opacity:.35}.star,.moon,.glow{fill:${p.bone}}`
 
-const STYLE =
-  `<style>${css(PALETTE.night)}.star{opacity:.45}.moon{opacity:.2}.glow{opacity:.1}` +
-  `@media (prefers-color-scheme: light){${css(PALETTE.moonlit)}.star{opacity:0}.moon{opacity:.6}.glow{opacity:.3}}</style>`
+/** The scene's own classes: the sky's gradients, the sand's lines and the moon's light, each from a palette color. */
+const sceneCss = (p: Palette): string =>
+  `.zen{stop-color:${p.pit}}.hor{stop-color:${p.far}}.lum{stop-color:${p.bone}}` +
+  `.rip{fill:none;stroke:${p.grain};stroke-width:2;stroke-linecap:round}.crest{fill:none;stroke:${p.grain};stroke-width:3}` +
+  `.dot{fill:${p.grain}}.crater{fill:${p.grain}}.cap{fill:${p.grain}}.clump{fill:${p.amber}}` +
+  `.st{fill:none;stroke-linecap:round}.s1{stroke:${p.grain}}.s2{stroke:${p.amber}}.s3{stroke:${p.pit}}` +
+  `.tool{fill:none;stroke:${p.grain};stroke-width:5;stroke-linecap:round}.blade{fill:${p.grain}}` +
+  `.sh .b{stroke:${p.pit}}.sh .f,.sh .a{fill:${p.pit}}`
 
-const STARS = [
-  [120, 90, 1.6], [260, 180, 1.2], [420, 70, 1.4], [610, 140, 1], [780, 60, 1.5], [930, 170, 1.1], [1080, 80, 1.3],
-  [1210, 210, 1], [1460, 90, 1.4], [1530, 260, 1.1], [340, 300, 0.9], [1010, 300, 0.9],
-]
-  .map(([x, y, r]) => `<circle class="star" cx="${x}" cy="${y}" r="${r}"/>`)
-  .join('')
+const STYLE =
+  `<style>${css(PALETTE.night)}${sceneCss(PALETTE.night)}` +
+  `.star{opacity:.45}.star.hi{opacity:.75}.moon{opacity:.6}.glow{opacity:.1}.zen{stop-opacity:.8}.hor{stop-opacity:.7}` +
+  `.band{opacity:1}.rip{opacity:.18}.crest{opacity:.14}.dot{opacity:.22}.crater{opacity:.35}.sh{opacity:.55}` +
+  `.lit .b{stroke:${PALETTE.moonlit.bone};stroke-width:1.6}.lit .f,.lit .a{fill:none}.lit{opacity:.9}` +
+  `.spoil{opacity:.5}.cap{opacity:.25}.clump{opacity:.3}.tool{opacity:.7}.blade{opacity:.6}` +
+  `@media (prefers-color-scheme: light){${css(PALETTE.moonlit)}${sceneCss(PALETTE.moonlit)}` +
+  `.star,.star.hi,.band,.lit{opacity:0}.moon{opacity:.75}.glow{opacity:.3}.zen{stop-opacity:.22}.hor{stop-opacity:.35}` +
+  `.rip{opacity:.3}.crest{opacity:.22}.dot{opacity:.28}.crater{opacity:.3}.sh{opacity:.3}.cap{opacity:.35}.clump{opacity:.4}}</style>`
+
+const r1 = (n: number): string => (Math.round(n * 10) / 10).toString()
+
+/** A fixed sequence, so the scene is the same string every time it is drawn. */
+function seq(seed: number): () => number {
+  let x = seed
+  return () => {
+    x = (x * 1103515245 + 12345) % 2147483648
+    return x / 2147483648
+  }
+}
+
+// The window crops the dune's frame: the sky's detail stays inside x 140 to 1460 and y 160 to 840, which every shape
+// from 4:3 to 21:9 shows.
+const STARS = (() => {
+  const next = seq(7)
+  let out = ''
+  for (let i = 0; i < 34; i++) {
+    const x = 60 + next() * 1480
+    const y = 40 + next() * next() * 520
+    const r = 0.7 + next() * 1
+    out += `<circle class="star${r > 1.5 ? ' hi' : ''}" cx="${r1(x)}" cy="${r1(y)}" r="${r1(r)}"/>`
+  }
+  return out
+})()
+
+/** Rows of short wind ripples between two heights of a dune, mostly at the sides where the glass does not cover them. */
+function ripples(seed: number, y0: number, y1: number, rows: number): string {
+  const next = seq(seed)
+  let d = ''
+  for (let i = 0; i < rows; i++) {
+    const y = y0 + ((y1 - y0) * i) / rows
+    for (let x = 20 + next() * 60; x < 1580; x += 90 + next() * 110) {
+      const len = 40 + next() * 50
+      d += `M${r1(x)} ${r1(y + next() * 14)}q${r1(len / 2)} -5 ${r1(len)} 0`
+    }
+  }
+  return `<path class="rip" d="${d}"/>`
+}
+
+const FAR = 'M0 640Q260 560 560 610T1100 590T1600 600'
+const MID = 'M0 760Q320 680 700 730T1300 700T1600 720'
+const NEAR = 'M0 860Q360 800 760 850T1600 830'
 
 /** The sky and the dunes, the same in every scene. */
 const GROUND =
-  '<rect class="sky" width="1600" height="1000"/>' +
+  '<defs>' +
+  // A style attribute, since the classes' own stop-opacity would override a plain attribute.
+  '<linearGradient id="fd-sky" x2="0" y2="1"><stop class="zen" offset="0"/><stop class="zen" offset=".45" style="stop-opacity:0"/>' +
+  '<stop class="hor" offset=".45" style="stop-opacity:0"/><stop class="hor" offset=".64"/></linearGradient>' +
+  '<radialGradient id="fd-halo"><stop class="lum" offset="0" stop-opacity=".22"/><stop class="lum" offset="1" stop-opacity="0"/></radialGradient>' +
+  '<radialGradient id="fd-band"><stop class="lum" offset="0" stop-opacity=".07"/><stop class="lum" offset="1" stop-opacity="0"/></radialGradient>' +
+  '<pattern id="fd-sand" width="23" height="17" patternUnits="userSpaceOnUse">' +
+  '<circle class="dot" cx="4" cy="5" r="1"/><circle class="dot" cx="15" cy="2" r=".8"/><circle class="dot" cx="11" cy="12" r="1.1"/></pattern>' +
+  '</defs>' +
+  '<rect class="sky" width="1600" height="1000"/><rect fill="url(#fd-sky)" width="1600" height="1000"/>' +
+  '<ellipse class="band" fill="url(#fd-band)" cx="800" cy="300" rx="760" ry="120" transform="rotate(-14 800 300)"/>' +
   STARS +
-  '<circle class="moon" cx="1240" cy="160" r="42"/>' +
-  '<path class="far" d="M0 640Q260 560 560 610T1100 590T1600 600V1000H0Z"/>' +
-  '<path class="mid" d="M0 760Q320 680 700 730T1300 700T1600 720V1000H0Z"/>' +
-  '<path class="near" d="M0 860Q360 800 760 850T1600 830V1000H0Z"/>'
-
-const r1 = (n: number): string => (Math.round(n * 10) / 10).toString()
+  '<circle fill="url(#fd-halo)" cx="1300" cy="250" r="170"/>' +
+  '<g><circle class="moon" cx="1300" cy="250" r="40"/><circle class="crater" cx="1288" cy="240" r="9"/>' +
+  '<circle class="crater" cx="1314" cy="262" r="6"/><circle class="crater" cx="1306" cy="232" r="4"/></g>' +
+  `<path class="far" d="${FAR}V1000H0Z"/><path class="crest" d="${FAR}"/>` +
+  `<path class="mid" d="${MID}V1000H0Z"/><path class="crest" d="${MID}"/>` +
+  ripples(3, 720, 800, 3) +
+  `<path class="near" d="${NEAR}V1000H0Z"/><path fill="url(#fd-sand)" d="${NEAR}V1000H0Z"/>` +
+  ripples(5, 880, 990, 5)
 
 /**
  * The whole scene: the dune, and the fossil at the foot of the left side, uncovered by `share` (0 to 1). A `found`
  * fossil lies whole on the sand with a faint glow. The dig sits in its own frame pinned to the lower left, away from the
- * conversation's column and the prompt box.
+ * conversation's column and the prompt box: everything of the dig after `<g id="fd-dig">` stays left of x 410.
  */
 export function sceneSvg(fossil: Fossil, share: number, found: boolean): string {
-  const s = SCALE[fossil.size] * 1.15
+  // The largest drawing is held to the colossal scale, so the widest dig still clears the column in a window 1600 wide.
+  const s = Math.min(SCALE[fossil.size] * 1.15, 1.65)
   const w = 200 * s
   const h = 100 * s
-  // Left of the prompt box and above its foot: the widest fossil still clears the column at 16:10.
-  const cx = 250
-  const cy = 730
+  const cx = 210
+  const cy = 740
   const top = cy - h / 2
   const bottom = cy + h / 2
   const shown = found ? 1 : Math.max(0, Math.min(1, share))
@@ -55,21 +121,56 @@ export function sceneSvg(fossil: Fossil, share: number, found: boolean): string 
   const sand = start + (bottom + 12 - start) * shown
   const x0 = cx - w / 2 - 30
   const x1 = cx + w / 2 + 30
-  // The sand taken out piles up beside the pit.
-  const pile = 6 + shown * h * 0.5
-  const px = x1 + 34
-  const base = bottom + 30
+  const rx = w / 2 + 22
+  const ry = h / 2 + 14
+  // The sand taken out piles up behind the pit's far rim, toward the moon side.
+  const half = 26 + shown * 26
+  const hx = Math.min(x1 - 6 - half, 300)
+  const hb = top - 4
+  const peak = hb - 8 - shown * 46
+  const heap =
+    `<path class="spoil" d="M${r1(hx - half)} ${r1(hb)}Q${r1(hx - half / 3)} ${r1(peak)} ${r1(hx)} ${r1(peak)}Q${r1(hx + half / 3)} ${r1(peak)} ${r1(hx + half)} ${r1(hb)}Z"/>` +
+    `<path class="cap" d="M${r1(hx - half * 0.55)} ${r1(peak + (hb - peak) * 0.35)}Q${r1(hx)} ${r1(peak - 3)} ${r1(hx + half * 0.5)} ${r1(peak + (hb - peak) * 0.3)}Q${r1(hx)} ${r1(peak + 6)} ${r1(hx - half * 0.55)} ${r1(peak + (hb - peak) * 0.35)}Z"/>` +
+    [-0.5, -0.1, 0.35, 0.7]
+      .map((t, i) => `<ellipse class="clump" cx="${r1(hx + half * t)}" cy="${r1(hb - 5 - (i % 2) * 6 * shown)}" rx="${r1(4 + i)}" ry="3"/>`)
+      .join('') +
+    (shown > 0.25
+      ? `<path class="tool" d="M${r1(hx + half * 0.2)} ${r1(peak + 10)}L${r1(hx + half * 0.45)} ${r1(peak - 34)}"/>` +
+        `<path class="blade" d="M${r1(hx + half * 0.12)} ${r1(peak + 6)}L${r1(hx + half * 0.32)} ${r1(peak + 18)}L${r1(hx + half * 0.24)} ${r1(peak + 26)}L${r1(hx + half * 0.06)} ${r1(peak + 14)}Z"/>`
+      : '')
+  // The pit's walls show the layers the dig cut through, clearer as it goes down.
+  const strata = [0.18, 0.36, 0.52, 0.7, 0.86]
+    .map((t, i) => {
+      const y = top - ry + 14 + (h + 2 * ry - 14) * t * 0.6
+      return `<path class="st s${(i % 3) + 1}" stroke-width="${3 + (i % 2) * 3}" opacity="${r1(0.12 + shown * 0.3)}" d="M${r1(cx - rx)} ${r1(y)}Q${r1(cx)} ${r1(y + 8 - i * 3)} ${r1(cx + rx)} ${r1(y - 4)}"/>`
+    })
+    .join('')
   const grains = [0.12, 0.3, 0.47, 0.66, 0.84]
     .map((t, i) => `<circle class="grain" cx="${r1(x0 + (x1 - x0) * t)}" cy="${r1(sand - 3 - (i % 2) * 4)}" r="2.2"/>`)
     .join('')
+  const marks = [0.22, 0.58]
+    .map(t => `<path class="rip" d="M${r1(x0 + (x1 - x0) * t)} ${r1(sand + 22)}Q${r1(x0 + (x1 - x0) * (t + 0.06))} ${r1(sand + 17)} ${r1(x0 + (x1 - x0) * (t + 0.12))} ${r1(sand + 22)}"/>`)
+    .join('')
+  const at = (dx: number, dy: number): string => `translate(${r1(cx - w / 2 + dx)} ${r1(top + dy)}) scale(${r1(s)})`
+  const mound = `M0 1000V${r1(top + 10)}Q${r1(cx)} ${r1(top - 30)} ${r1(x1 + 120)} ${r1(top + 40)}Q${r1(x1 + 260)} ${r1(top + 90)} ${r1(x1 + 320)} 1000Z`
   const dig =
-    `<path class="near" d="M0 1000V${r1(top + 10)}Q${r1(cx)} ${r1(top - 30)} ${r1(px + 120)} ${r1(top + 40)}Q${r1(px + 260)} ${r1(top + 90)} ${r1(px + 320)} 1000Z"/>` +
-    (shown > 0 ? `<ellipse class="pit" cx="${cx}" cy="${r1(cy + 6)}" rx="${r1(w / 2 + 22)}" ry="${r1(h / 2 + 14)}" opacity="${r1(0.15 + shown * 0.35)}"/>` : '') +
-    (found ? `<ellipse class="glow" cx="${cx}" cy="${cy}" rx="${r1(w / 2 + 40)}" ry="${r1(h / 2 + 32)}"/>` : '') +
-    `<g transform="translate(${r1(cx - w / 2)} ${r1(top)}) scale(${r1(s)})">${fossil.art}</g>` +
+    `<path class="near" d="${mound}"/><path fill="url(#fd-sand)" d="${mound}"/>` +
+    '<g id="fd-dig">' +
+    `<clipPath id="fd-pit"><ellipse cx="${cx}" cy="${r1(cy + 6)}" rx="${r1(rx)}" ry="${r1(ry)}"/></clipPath>` +
+    heap +
+    (shown > 0
+      ? `<ellipse class="pit" cx="${cx}" cy="${r1(cy + 6)}" rx="${r1(rx)}" ry="${r1(ry)}" opacity="${r1(0.15 + shown * 0.35)}"/>` +
+        `<g clip-path="url(#fd-pit)">${strata}</g>`
+      : '') +
+    (found ? `<ellipse class="glow" cx="${cx}" cy="${cy}" rx="${r1(w / 2 + 28)}" ry="${r1(h / 2 + 26)}"/>` : '') +
+    // The moon stands to the upper right: the bone's shadow falls down and left, its moonward edge catches the light.
+    `<g class="sh" transform="${at(-5, 6)}">${fossil.art}</g>` +
+    `<g transform="${at(0, 0)}">${fossil.art}</g>` +
+    `<g class="lit" transform="${at(1.2, -1.6)}">${fossil.art}</g>` +
     `<path class="near" d="M${r1(x0)} ${r1(sand)}Q${r1(x0 + (x1 - x0) / 4)} ${r1(sand - 8)} ${r1((x0 + x1) / 2)} ${r1(sand)}T${r1(x1)} ${r1(sand)}V1000H${r1(x0)}Z"/>` +
     grains +
-    `<path class="spoil" d="M${r1(px - 70)} ${r1(base)}Q${r1(px)} ${r1(base - pile * 1.6)} ${r1(px + 70)} ${r1(base)}Z"/>`
+    marks +
+    '</g>'
   return (
     // Two frames side by side in the window's own box: the dune is cropped to fill it, while the dig keeps its scale
     // and stays pinned to the lower left. Nested in a cropped frame, the dig was cut off in a window narrower than 16:10.
