@@ -1,35 +1,40 @@
 // Fossil dig: a night dune behind the conversation in the desktop app. What the person types in the prompt box
-// uncovers a buried fossil, a bigger one taking longer; each fossil uncovered joins the collection, which /fosiles opens
-// in a pane. The dig and the collection keep across sessions in the store; while nobody types, the sand slowly covers
-// an unfinished fossil again. Only counts are kept, never what was typed. The terminal draws no backdrop, so there the
-// dig is a status line.
+// uncovers a buried part of a creature, a bigger one taking longer; each part uncovered joins the collection, which
+// /fosiles opens in a pane. The dig and the collection keep across sessions in the store; while nobody types, the sand
+// slowly covers an unfinished part again. Only counts are kept, never what was typed. The terminal draws no backdrop,
+// so there the dig is a status line.
+//
+// Store keys: `dig-2` the dig, `parts` the parts found since 0.2.0, `collection` the 0.1.0 fossils (a dig adopted from
+// 0.1.0 still ends in one, written there as 0.1.0 writes it), and `dig`, the 0.1.0 dig, read once and never written.
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Collection, Dig, Rarity, Size, View } from '../types'
-import { FOSSILS, fossilOf, SIZES, RARITIES } from './catalog'
-import type { Fossil } from './catalog'
-import { charsOf, collect, collectionOf, dig, digOf, freshDig, rollFossil, shareAt, STEPS, stepOf } from './dig'
+import type { Collection, Dig, Parts, Rarity, Size, View } from '../types'
+import { buriedOf, CREATURES, FIRST_PART, LEGACY, partNameOf, partOf, PARTS, RARITIES, SIZES } from './catalog'
+import type { Creature, Fossil, Part } from './catalog'
+import { charsOf, collect, collectionOf, collectPart, countsOf, dig, digOf, freshDig, legacyDigOf, partsOf, rollPart, shareAt, shelfOf, STEPS, stepOf, withFind } from './dig'
 import { artSvg, sceneSvg } from './scene'
 
 const PLUGIN = 'fossil-dig'
 const SCENE = 'dune'
 const PANE = 'fossil-dig'
 const COMMAND = 'fosiles'
+/** The store key of the dig since 0.2.0. */
+const DIG = 'dig-2'
 /** How often typed characters are added to the stored dig, and the burial looked at. */
 const TICK_MS = 2000
-/** How long an uncovered fossil lies whole on the sand before the next one is buried. */
+/** How long an uncovered part lies whole on the sand before the next one is buried. */
 const FOUND_MS = 8000
 /** How many times a write that lost to another session's is tried again. */
 const TRIES = 4
 
-const EMPTY_VIEW: View = { dig: { fossil: FOSSILS[0]!.id, uncovered: 0, lastTypedAt: 0 }, collection: {} }
+const EMPTY_VIEW: View = { dig: { fossil: FIRST_PART, uncovered: 0, lastTypedAt: 0 }, parts: {}, shelf: {} }
 
 const lang = atom({ plugin: 'fossil-dig', key: 'lang' } as const, 'en' as string)
 const isTerminal = atom({ plugin: 'fossil-dig', key: 'isTerminal' } as const, false)
 const isOn = atom({ plugin: 'fossil-dig', key: 'isOn' } as const, true)
 const pending = atom({ plugin: 'fossil-dig', key: 'pending' } as const, 0)
-const view = atom({ plugin: 'fossil-dig', key: 'view' } as const, EMPTY_VIEW, { shape: 'view-1' })
+const view = atom({ plugin: 'fossil-dig', key: 'view' } as const, EMPTY_VIEW, { shape: 'view-2' })
 const step = atom({ plugin: 'fossil-dig', key: 'step' } as const, -1)
 const found = atom({ plugin: 'fossil-dig', key: 'found' } as const, '')
 const finds = atom({ plugin: 'fossil-dig', key: 'finds' } as const, 0)
@@ -43,13 +48,17 @@ export const EN = {
   size: { small: 'small', medium: 'medium', large: 'large', colossal: 'colossal' } as Record<Size, string>,
   rarity: { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary', absurd: 'Absurd' } as Record<Rarity, string>,
   name: (f: Fossil): string => f.en,
-  count: (found: number, total: number) => `${found} of ${total} fossils found`,
+  creature: (c: Creature): string => c.en,
+  partName: (p: Part): string => partNameOf(p).en,
+  count: (found: number, total: number) => `${found} of ${total} parts found`,
   digging: (size: string, pct: number) => `Digging a ${size} fossil: ${pct}% uncovered.`,
-  left: (sizes: string) => `Still buried: ${sizes}.`,
-  leftOf: (n: number, size: string) => `${n} ${size}`,
+  owned: (name: string, found: number, total: number) => `${name}: ${found} of ${total} parts`,
+  missing: (names: string) => `Missing: ${names}.`,
+  shelf: 'First season',
+  shelfNote: 'Fossils from the first season, no longer buried.',
   none: 'Nothing found yet: type to dig up your first fossil.',
   times: (n: number) => (n === 1 ? 'found once' : `found ${n} times`),
-  status: (size: string, pct: number, found: number, total: number) => `Digging a ${size} fossil, ${pct}% · ${found}/${total} found`,
+  status: (size: string, pct: number, found: number, total: number) => `Digging a ${size} fossil, ${pct}% · ${found}/${total} parts`,
   toast: (name: string, rarity: string) => `You uncovered a fossil: ${name} (${rarity}).`,
   opened: 'Your fossil collection is open.',
   notPlaced: 'Your fossil collection is ready, but this window has no room for a pane.',
@@ -59,6 +68,8 @@ export const EN = {
   unknownArg: (arg: string) => `No such option: ${arg}. Use /fosiles, /fosiles on or /fosiles off.`,
 }
 
+const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
+
 export const ES: typeof EN = {
   description: 'Abre tu colección de fósiles; on u off muestra u oculta la duna',
   title: 'Fósiles',
@@ -67,13 +78,17 @@ export const ES: typeof EN = {
   size: { small: 'chico', medium: 'mediano', large: 'grande', colossal: 'colosal' },
   rarity: { common: 'Común', rare: 'Raro', epic: 'Épico', legendary: 'Legendario', absurd: 'Absurdo' },
   name: f => f.es,
-  count: (found, total) => `${found} de ${total} fósiles encontrados`,
+  creature: c => capital(c.es),
+  partName: p => partNameOf(p).es.toLowerCase(),
+  count: (found, total) => `${found} de ${total} partes encontradas`,
   digging: (size, pct) => `Excavando un fósil ${size}: ${pct}% descubierto.`,
-  left: sizes => `Aún enterrados: ${sizes}.`,
-  leftOf: (n, size) => `${n} ${size}${n === 1 ? '' : size.endsWith('l') ? 'es' : 's'}`,
+  owned: (name, found, total) => `${name}: ${found} de ${total} partes`,
+  missing: names => `Faltan: ${names}.`,
+  shelf: 'Primera temporada',
+  shelfNote: 'Fósiles de la primera temporada; ya no se entierran.',
   none: 'Aún no encuentras nada: escribe para desenterrar tu primer fósil.',
   times: n => (n === 1 ? 'encontrado una vez' : `encontrado ${n} veces`),
-  status: (size, pct, found, total) => `Excavando un fósil ${size}, ${pct}% · ${found}/${total} encontrados`,
+  status: (size, pct, found, total) => `Excavando un fósil ${size}, ${pct}% · ${found}/${total} partes`,
   toast: (name, rarity) => `Descubriste un fósil: ${name} (${rarity}).`,
   opened: 'Tu colección de fósiles está abierta.',
   notPlaced: 'Tu colección de fósiles está lista, pero esta ventana no tiene lugar para un panel.',
@@ -129,7 +144,7 @@ const stringsOf = async ($: EngineInterface): Promise<typeof EN> => STRINGS[awai
 const message = (err: unknown): string => (err instanceof Error ? err.message : String(err))
 const log = ($: EngineInterface) => (err: unknown) => $.ui.log(`${PLUGIN}: ${message(err)}`, { to: 'debug' })
 
-/** A small seeded generator, so which fossil is buried next follows the clock and tests can pin it. */
+/** A small seeded generator, so which part is buried next follows the clock and tests can pin it. */
 function randomFrom(seed: number): () => number {
   let a = seed >>> 0
   return () => {
@@ -141,10 +156,25 @@ function randomFrom(seed: number): () => number {
   }
 }
 
-const rollAt = (now: number, c: Collection): (() => Fossil) => {
-  const r = randomFrom(now + Object.values(c).reduce((s, e) => s + e.count, 0))
-  return () => rollFossil(r(), r())
+const seedOf = (now: number, parts: Parts, c: Collection): number =>
+  now + Object.values(parts).reduce((s, e) => s + e[0], 0) + Object.values(c).reduce((s, e) => s + e.count, 0)
+
+/** The next part after a find, weighed on the counts with that find in them. */
+const rollAt = (now: number, parts: Parts, c: Collection): ((f: Fossil) => Fossil) => {
+  const r = randomFrom(seedOf(now, parts, c))
+  return f => {
+    const after = withFind(parts, c, f, now)
+    return rollPart(countsOf(after.parts, after.collection), r())
+  }
 }
+
+/** The dig of a store with none: the first part for a new collection, else a roll on what is owned. */
+const firstDig = (now: number, parts: Parts, c: Collection): Dig =>
+  Object.keys(parts).length === 0 && Object.keys(c).length === 0
+    ? freshDig(partOf(FIRST_PART)!, now)
+    : freshDig(rollPart(countsOf(parts, c), randomFrom(seedOf(now, parts, c))()), now)
+
+const viewOf = (d: Dig, parts: Parts, c: Collection): View => ({ dig: d, parts: countsOf(parts, c), shelf: shelfOf(c) })
 
 /**
  * Changes one stored value with `change`, from what the store holds now: another session may write it at the same
@@ -160,15 +190,21 @@ async function change<T>($: EngineInterface, key: string, parse: (v: unknown) =>
   throw new Error(`${key}: another session kept writing it`)
 }
 
-/** The stored dig, or a fresh one when none is stored or this version cannot read it. */
-const digOrFresh = (now: number) => (v: unknown): Dig => digOf(v) ?? freshDig(rollAt(now, {})(), now)
-
-/** Reads the dig and the collection from the store; buries a first fossil when there is none. */
+/**
+ * Reads the dig and the collection from the store. With no `dig-2` yet, it adopts the 0.1.0 dig, or buries a first
+ * part, inside the versioned write, so a `dig-2` another window wrote meanwhile wins.
+ */
 async function load($: EngineInterface): Promise<View> {
   const now = await $.clock.now()
   const collection = collectionOf(await $.store.get('collection'))
-  const d = digOf(await $.store.get('dig')) ?? (await change($, 'dig', v => digOf(v) ?? freshDig(rollAt(now, collection)(), now), x => x))
-  return await update($, view, () => ({ dig: d, collection }))
+  const parts = partsOf(await $.store.get('parts'))
+  let d = digOf(await $.store.get(DIG))
+  if (!d) {
+    const legacy = legacyDigOf(await $.store.get('dig'))
+    d = await change($, DIG, v => digOf(v) ?? legacy ?? firstDig(now, parts, collection), x => x)
+  }
+  const v = viewOf(d, parts, collection)
+  return await update($, view, () => v)
 }
 
 /** Redraws the backdrop and the terminal's line when the uncovered share has moved a step. */
@@ -187,9 +223,9 @@ async function showStatus($: EngineInterface): Promise<void> {
   if (!(await read($, isTerminal))) return
   const S = await stringsOf($)
   const [v, p] = await Promise.all([read($, view), read($, pending)])
-  const f = fossilOf(v.dig.fossil)!
+  const f = buriedOf(v.dig.fossil)!
   const pct = Math.floor(shareAt(v.dig, p, await $.clock.now()) * 100)
-  $.ui.status(S.status(S.size[f.size], pct, Object.keys(v.collection).length, FOSSILS.length))
+  $.ui.status(S.status(S.size[f.size], pct, Object.keys(v.parts).length, PARTS.length))
 }
 
 /** Characters typed in this session: kept until the next tick adds them to the stored dig. */
@@ -198,10 +234,10 @@ async function typed($: EngineInterface, n: number): Promise<void> {
   await redraw($)
 }
 
-/** Adds this session's typed characters to the stored dig; a fossil they uncover joins the collection. */
 /** True while a flush runs: a tick that comes during a slow store write must not add the same characters twice. */
 let isFlushing = false
 
+/** Adds this session's typed characters to the stored dig; what they uncover joins the collection. */
 async function flush($: EngineInterface): Promise<void> {
   if (isFlushing) return
   isFlushing = true
@@ -217,24 +253,29 @@ async function flushOnce($: EngineInterface): Promise<void> {
   if (chars <= 0) return
   const now = await $.clock.now()
   const collection = collectionOf(await $.store.get('collection'))
+  const parts = partsOf(await $.store.get('parts'))
   let uncovered: Fossil | undefined
-  const d = await change($, 'dig', digOrFresh(now), was => {
-    const r = dig(was, chars, now, rollAt(now, collection))
+  const d = await change($, DIG, v => digOf(v) ?? firstDig(now, parts, collection), was => {
+    const r = dig(was, chars, now, rollAt(now, parts, collection))
     uncovered = r.found
     return r.dig
   })
   await update($, pending, p => Math.max(0, p - chars))
+  let p = parts
   let c = collection
   if (uncovered) {
     const f = uncovered
-    c = await change($, 'collection', collectionOf, was => collect(was, f, now))
+    // A part goes to `parts`; a 0.1.0 fossil to the 0.1.0 collection, as 0.1.0 writes it.
+    if (partOf(f.id)) p = await change($, 'parts', partsOf, was => collectPart(was, f.id, now))
+    else c = await change($, 'collection', collectionOf, was => collect(was, f, now))
   }
-  await update($, view, () => ({ dig: d, collection: c }))
+  const v = viewOf(d, p, c)
+  await update($, view, () => v)
   if (uncovered) await show($, uncovered)
   await redraw($, Boolean(uncovered))
 }
 
-/** A fossil just uncovered: a toast, and the fossil lying whole on the sand for a few seconds. */
+/** A part just uncovered: a toast, and the part lying whole on the sand for a few seconds. */
 async function show($: EngineInterface, f: Fossil): Promise<void> {
   const S = await stringsOf($)
   $.ui.toast(S.toast(S.name(f), S.rarity[f.rarity]))
@@ -290,8 +331,8 @@ async function command($: EngineInterface, args: string): Promise<string> {
   return S.unknownArg(args.trim())
 }
 
-/** The collection, by size and then rarity: each fossil found with its drawing, the others as empty places. */
-const ORDER = [...FOSSILS].sort((a, b) => SIZES.indexOf(a.size) - SIZES.indexOf(b.size) || RARITIES.indexOf(a.rarity) - RARITIES.indexOf(b.rarity))
+/** The first-season shelf, by size and then rarity. */
+const SHELF_ORDER = [...LEGACY].sort((a, b) => SIZES.indexOf(a.size) - SIZES.indexOf(b.size) || RARITIES.indexOf(a.rarity) - RARITIES.indexOf(b.rarity))
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
@@ -346,9 +387,9 @@ export const register: Register = on => {
     const ui = $.ui.resolve(e)
     if (!('Svg' in ui)) return next(e)
     const [v, p, justFound, S] = await Promise.all([read($, view), read($, pending), read($, found), stringsOf($)])
-    const shown = justFound ? fossilOf(justFound) : undefined
+    const shown = justFound ? buriedOf(justFound) : undefined
     if (shown) return <ui.Svg source={sceneSvg(shown, 1, true)} alt={S.altFound(S.name(shown))} />
-    const f = fossilOf(v.dig.fossil)!
+    const f = buriedOf(v.dig.fossil)!
     const share = shareAt(v.dig, p, await $.clock.now())
     // Drawn at the step, so the picture changes only when the step moves.
     const at = stepOf(share) / STEPS
@@ -360,29 +401,44 @@ export const register: Register = on => {
     const { Box, Text } = ui
     const S = await stringsOf($)
     const [v, p] = await Promise.all([read($, view), read($, pending)])
-    const f = fossilOf(v.dig.fossil)!
+    const f = buriedOf(v.dig.fossil)!
     const pct = Math.floor(shareAt(v.dig, p, await $.clock.now()) * 100)
-    const total = Object.keys(v.collection).length
-    // What is still buried, by size, so the pane shows the hunt without a row for each fossil not found.
-    const left = SIZES.map(z => [z, FOSSILS.filter(x => x.size === z && !v.collection[x.id]).length] as const)
-      .filter(([, n]) => n > 0)
-      .map(([z, n]) => S.leftOf(n, S.size[z]))
-      .join(' · ')
+    const owned = Object.keys(v.parts).length
+    const shelf = SHELF_ORDER.filter(x => v.shelf[x.id])
+    // One row for something found: its drawing, its name, and how often.
+    const row = (x: Fossil, count: number) => (
+      <Box key={x.id} flexDirection="row" columnGap="sm" alignItems="center">
+        {'Svg' in ui ? <ui.Svg source={artSvg(x)} alt={S.name(x)} width={66} height={36} /> : null}
+        <Box flexDirection="column" minWidth={0} flexShrink={1}>
+          <Text wrap="truncate-end">{S.name(x)}</Text>
+          <Text size="footnote" color={RARITY_COLOR[x.rarity]}>{`${S.rarity[x.rarity]} · ${S.size[x.size]} · ${S.times(count)}`}</Text>
+        </Box>
+      </Box>
+    )
     return (
       <Box flexDirection="column" rowGap="sm">
-        <Text bold>{S.count(total, FOSSILS.length)}</Text>
+        <Text bold>{S.count(owned, PARTS.length)}</Text>
         <Text color="subtle">{S.digging(S.size[f.size], pct)}</Text>
-        {total === 0 ? <Text color="subtle">{S.none}</Text> : null}
-        {ORDER.filter(x => v.collection[x.id]).map(x => (
-          <Box key={x.id} flexDirection="row" columnGap="sm" alignItems="center">
-            {'Svg' in ui ? <ui.Svg source={artSvg(x)} alt={S.name(x)} width={66} height={36} /> : null}
-            <Box flexDirection="column" minWidth={0} flexShrink={1}>
-              <Text wrap="truncate-end">{S.name(x)}</Text>
-              <Text size="footnote" color={RARITY_COLOR[x.rarity]}>{`${S.rarity[x.rarity]} · ${S.size[x.size]} · ${S.times(v.collection[x.id]!.count)}`}</Text>
+        {owned === 0 && shelf.length === 0 ? <Text color="subtle">{S.none}</Text> : null}
+        {CREATURES.map(c => {
+          const ps = PARTS.filter(x => x.creature === c.id)
+          const have = ps.filter(x => v.parts[x.id])
+          const lack = ps.filter(x => !v.parts[x.id])
+          return (
+            <Box key={c.id} flexDirection="column" rowGap="sm">
+              <Text bold color={RARITY_COLOR[c.rarity]}>{S.owned(S.creature(c), have.length, ps.length)}</Text>
+              {have.map(x => row(x, v.parts[x.id]!.count))}
+              {lack.length ? <Text size="footnote" color="subtle">{S.missing(lack.map(S.partName).join(', '))}</Text> : null}
             </Box>
+          )
+        })}
+        {shelf.length ? (
+          <Box flexDirection="column" rowGap="sm">
+            <Text bold>{S.shelf}</Text>
+            <Text size="footnote" color="subtle">{S.shelfNote}</Text>
+            {shelf.map(x => row(x, v.shelf[x.id]!.count))}
           </Box>
-        ))}
-        {left ? <Text size="footnote" color="subtle">{S.left(left)}</Text> : null}
+        ) : null}
       </Box>
     )
   })

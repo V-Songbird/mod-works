@@ -1,7 +1,7 @@
 // The rules of the dig, as plain functions of the stored values and the time, so tests can pin them.
-import type { Collection, Dig } from '../types'
-import { FOSSILS, fossilOf, NEED, RARITY_WEIGHT, SIZE_WEIGHT, SIZES } from './catalog'
-import type { Fossil } from './catalog'
+import type { Collection, Dig, Parts } from '../types'
+import { BOOST, buriedOf, CREATURES, GRADES, LEGACY, LEGACY_NEED, legacyOf, MIGRATED, NEED, PARTS, partOf, STARTER, WEIGHT } from './catalog'
+import type { Fossil, Part } from './catalog'
 
 /** After this long without typing, the sand starts to cover the fossil again. */
 export const GRACE_MS = 10 * 60_000
@@ -15,48 +15,125 @@ export const STEPS = 40
 /** How many characters one edit in the prompt box digs: what was typed or pasted in, capped. */
 export const charsOf = (inputText: string): number => Math.min([...inputText].length, MAX_PER_EDIT)
 
-const pick = <T>(items: readonly T[], weight: (t: T) => number, r: number): T => {
-  const total = items.reduce((s, t) => s + weight(t), 0)
-  let at = r * total
-  for (const t of items) {
-    at -= weight(t)
-    if (at < 0) return t
-  }
-  return items[items.length - 1]!
-}
-
-/** A fossil to bury: a size by its weight, then a fossil of that size by its rarity's weight. `r1`, `r2` are in [0, 1). */
-export function rollFossil(r1: number, r2: number): Fossil {
-  const size = pick(SIZES, s => SIZE_WEIGHT[s], r1)
-  return pick(FOSSILS.filter(f => f.size === size), f => RARITY_WEIGHT[f.rarity], r2)
-}
-
 /** A new dig with nothing uncovered yet. */
 export const freshDig = (fossil: Fossil, now: number): Dig => ({ fossil: fossil.id, uncovered: 0, lastTypedAt: now })
 
-/** A stored value as a dig this version can use, or undefined for anything else, such as an unknown fossil. */
-export function digOf(v: unknown): Dig | undefined {
+const digWith = (v: unknown, known: (id: string) => Fossil | undefined): Dig | undefined => {
   if (!v || typeof v !== 'object') return undefined
   const d = v as Partial<Dig>
-  if (typeof d.fossil !== 'string' || !fossilOf(d.fossil)) return undefined
+  if (typeof d.fossil !== 'string' || !known(d.fossil)) return undefined
   if (typeof d.uncovered !== 'number' || !Number.isFinite(d.uncovered) || d.uncovered < 0) return undefined
   if (typeof d.lastTypedAt !== 'number' || !Number.isFinite(d.lastTypedAt)) return undefined
   return { fossil: d.fossil, uncovered: d.uncovered, lastTypedAt: d.lastTypedAt }
 }
 
-/** A stored value as a collection, keeping only the entries this version knows. */
+/** A stored `dig-2` as a dig: a part, or a 0.1.0 fossil adopted from 0.1.0; undefined for anything else. */
+export const digOf = (v: unknown): Dig | undefined => digWith(v, buriedOf)
+
+/** A dig stored by 0.1.0 under `dig`: only a 0.1.0 fossil, as 0.1.0 reads it. */
+export const legacyDigOf = (v: unknown): Dig | undefined => digWith(v, legacyOf)
+
+/** A stored 0.1.0 collection, keeping only 0.1.0 fossils, as 0.1.0 reads it. */
 export function collectionOf(v: unknown): Collection {
   const out: Collection = {}
   if (!v || typeof v !== 'object') return out
   for (const [id, e] of Object.entries(v as Record<string, unknown>)) {
-    if (!fossilOf(id) || !e || typeof e !== 'object') continue
+    if (!legacyOf(id) || !e || typeof e !== 'object') continue
     const { count, firstFoundAt } = e as { count?: unknown; firstFoundAt?: unknown }
     if (typeof count === 'number' && count > 0 && typeof firstFoundAt === 'number') out[id] = { count, firstFoundAt }
   }
   return out
 }
 
-export const needOf = (d: Dig): number => NEED[fossilOf(d.fossil)!.size]
+/**
+ * The stored parts, read by shape only: an id this version does not know is kept, so a later version's part survives
+ * this one's write-back.
+ */
+export function partsOf(v: unknown): Parts {
+  const out: Parts = {}
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return out
+  for (const [id, e] of Object.entries(v as Record<string, unknown>)) {
+    if (!Array.isArray(e) || e.length !== 2) continue
+    const [count, firstFoundAt] = e as unknown[]
+    if (typeof count === 'number' && Number.isFinite(count) && count > 0 && typeof firstFoundAt === 'number' && Number.isFinite(firstFoundAt)) out[id] = [count, firstFoundAt]
+  }
+  return out
+}
+
+/** The parts with one more of `id`. */
+export function collectPart(p: Parts, id: string, now: number): Parts {
+  const had = p[id]
+  return { ...p, [id]: [(had?.[0] ?? 0) + 1, had?.[1] ?? now] }
+}
+
+/** The 0.1.0 collection with one more of a 0.1.0 fossil. */
+export function collect(c: Collection, f: Fossil, now: number): Collection {
+  const had = c[f.id]
+  return { ...c, [f.id]: { count: (had?.count ?? 0) + 1, firstFoundAt: had?.firstFoundAt ?? now } }
+}
+
+/**
+ * Every part owned: its count in `parts` plus the count of the 0.1.0 fossil that became it, read live from the 0.1.0
+ * collection and never copied, so 0.1.0 and this version can share the store.
+ */
+export function countsOf(parts: Parts, c: Collection): Collection {
+  const out: Collection = {}
+  const add = (id: string, count: number, at: number) => {
+    const had = out[id]
+    out[id] = { count: (had?.count ?? 0) + count, firstFoundAt: had ? Math.min(had.firstFoundAt, at) : at }
+  }
+  for (const p of PARTS) {
+    const e = parts[p.id]
+    if (e) add(p.id, e[0], e[1])
+  }
+  for (const [old, id] of Object.entries(MIGRATED)) {
+    const e = c[old]
+    if (e) add(id, e.count, e.firstFoundAt)
+  }
+  return out
+}
+
+/** The 0.1.0 fossils that did not become parts: the first-season shelf. */
+export function shelfOf(c: Collection): Collection {
+  const out: Collection = {}
+  for (const f of LEGACY) if (!MIGRATED[f.id] && c[f.id]) out[f.id] = c[f.id]!
+  return out
+}
+
+/** A creature's grade: how many full sets of its parts are owned, up to GRADES. */
+export function gradeOf(counts: Collection, creature: string): number {
+  const c = CREATURES.find(x => x.id === creature)!
+  return Math.min(GRADES, ...c.parts.map(p => counts[`${c.id}.${p.id}`]?.count ?? 0))
+}
+
+/**
+ * Each part's weight in the next roll, in PARTS order: its creature's rarity weight, BOOST times while the case needs
+ * it for its next grade, and STARTER times for the first creature's parts until any creature is complete.
+ */
+export function weightsOf(counts: Collection): number[] {
+  const grades = CREATURES.map(c => gradeOf(counts, c.id))
+  const caseGrade = Math.min(...grades)
+  const noTrophy = grades.every(g => g === 0)
+  const first = CREATURES[0]!.id
+  return PARTS.map(p => {
+    const needed = (counts[p.id]?.count ?? 0) <= caseGrade && caseGrade < GRADES
+    return WEIGHT[p.rarity] * (needed ? BOOST : 1) * (noTrophy && p.creature === first ? STARTER : 1)
+  })
+}
+
+/** The next part to bury, by the weights of `counts`; `r` is in [0, 1). */
+export function rollPart(counts: Collection, r: number): Part {
+  const w = weightsOf(counts)
+  let at = r * w.reduce((s, x) => s + x, 0)
+  for (let i = 0; i < PARTS.length; i++) {
+    at -= w[i]!
+    if (at < 0) return PARTS[i]!
+  }
+  return PARTS[PARTS.length - 1]!
+}
+
+/** Characters that uncover what a dig holds: a 0.1.0 fossil keeps its 0.1.0 need. */
+export const needOf = (d: Dig): number => (partOf(d.fossil) ? NEED[partOf(d.fossil)!.size] : LEGACY_NEED[legacyOf(d.fossil)!.size])
 
 /**
  * How many characters still uncover the fossil at `now`: after GRACE_MS without typing the sand covers it again at an
@@ -74,19 +151,18 @@ export const shareAt = (d: Dig, pending: number, now: number): number => Math.mi
 export const stepOf = (share: number): number => Math.floor(share * STEPS)
 
 /**
- * The dig after `chars` more typed characters at `now`. When they uncover the whole fossil it is `found`, and a new
- * fossil from `roll` is buried in its place; characters past the whole fossil are not carried over.
+ * The dig after `chars` more typed characters at `now`. When they uncover the whole fossil it is `found`, and `roll`,
+ * given the find, buries the next part in its place; characters past the whole fossil are not carried over.
  */
-export function dig(d: Dig, chars: number, now: number, roll: () => Fossil): { dig: Dig; found?: Fossil } {
+export function dig(d: Dig, chars: number, now: number, roll: (found: Fossil) => Fossil): { dig: Dig; found?: Fossil } {
   // With nothing typed the stored dig stands: the burial is always worked out from its own lastTypedAt.
   if (chars <= 0) return { dig: d }
   const total = uncoveredAt(d, now) + chars
-  if (total >= needOf(d)) return { dig: freshDig(roll(), now), found: fossilOf(d.fossil)! }
-  return { dig: { fossil: d.fossil, uncovered: total, lastTypedAt: now } }
+  if (total < needOf(d)) return { dig: { fossil: d.fossil, uncovered: total, lastTypedAt: now } }
+  const found = buriedOf(d.fossil)!
+  return { dig: freshDig(roll(found), now), found }
 }
 
-/** The collection with one more of a fossil. */
-export function collect(c: Collection, f: Fossil, now: number): Collection {
-  const had = c[f.id]
-  return { ...c, [f.id]: { count: (had?.count ?? 0) + 1, firstFoundAt: had?.firstFoundAt ?? now } }
-}
+/** The stored parts and 0.1.0 collection with one find added where it belongs: a part to `parts`, a 0.1.0 fossil to the collection. */
+export const withFind = (parts: Parts, c: Collection, f: Fossil, now: number): { parts: Parts; collection: Collection } =>
+  partOf(f.id) ? { parts: collectPart(parts, f.id, now), collection: c } : { parts, collection: collect(c, f, now) }

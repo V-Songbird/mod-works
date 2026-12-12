@@ -5,16 +5,23 @@ export type Rarity = 'common' | 'rare' | 'epic' | 'legendary' | 'absurd'
 export type Size = 'small' | 'medium' | 'large' | 'colossal'
 
 /**
- * The dig, kept across sessions: the fossil buried now, how many typed characters had uncovered it when the person
+ * The dig, kept across sessions under the store key `dig-2`: what is buried now (a part's `<creature>.<part>` id, or a
+ * 0.1.0 fossil's id while a dig adopted from 0.1.0 runs), how many typed characters had uncovered it when the person
  * last typed, and when that was, from which the sand that has covered it again since is worked out.
  */
 export type Dig = { fossil: string; uncovered: number; lastTypedAt: number }
 
-/** The collection, kept across sessions: how many of each fossil have been found, by id, and when each was first found. */
+/** The 0.1.0 collection, under the store key `collection`: how many of each 0.1.0 fossil, by id, and when first found. */
 export type Collection = Record<string, { count: number; firstFoundAt: number }>
 
-/** What this session last read from the store: the dig and the collection. */
-export type View = { dig: Dig; collection: Collection }
+/** The parts found since 0.2.0, under the store key `parts`: `[count, firstFoundAt]` by part id. */
+export type Parts = Record<string, [number, number]>
+
+/**
+ * What this session last read from the store: the dig, every part's count with the 0.1.0 fossils that became parts
+ * added in, and the 0.1.0 fossils that did not (the first-season shelf).
+ */
+export type View = { dig: Dig; parts: Collection; shelf: Collection }
 
 declare module 'claude-code' {
   interface PluginState {
@@ -31,7 +38,7 @@ declare module 'claude-code' {
       view: Shaped<View>
       /** The backdrop's step (0 to 40) as last drawn, so typing redraws it only when the step moves. */
       step: number
-      /** The fossil just uncovered, shown whole for a few seconds, or ''. */
+      /** The part or fossil just uncovered, shown whole for a few seconds, or ''. */
       found: string
       /** How many finds this session has shown, so only the newest one's timer takes it back. */
       finds: number

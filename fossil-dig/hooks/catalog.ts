@@ -1,10 +1,14 @@
-// The fossils that can be buried. Each drawing fits a 200 by 100 box: class `b` is a bone stroke, `f` a bone fill,
-// `a` an amber fill. Changing an id loses it from collections already stored, so ids never change.
+// What can be buried. Since 0.2.0 a find is one part of a creature; a part's id in the store is `<creature>.<part>`.
+// The 24 fossils of 0.1.0 stay as LEGACY: a 0.1.0 dig still ends in one, eleven of them count as parts, and the
+// others sit on the first-season shelf. Each drawing fits a 200 by 100 box: class `b` is a bone stroke, `f` a bone
+// fill, `a` an amber fill. Ids never change once released: a stored count is found by its id.
 import type { Rarity, Size } from '../types'
 
+/** Anything that can lie in the dune: a part, or a 0.1.0 fossil. */
 export type Fossil = { id: string; size: Size; rarity: Rarity; en: string; es: string; art: string }
 
-export const FOSSILS: readonly Fossil[] = [
+/** The 0.1.0 fossils. Their ids are read in stored 0.1.0 collections and digs. */
+export const LEGACY: readonly Fossil[] = [
   {
     id: 'ammonite', size: 'small', rarity: 'common', en: 'Ammonite', es: 'Amonita',
     art: '<path class="b" d="M96 50a4 4 0 0 1 8 0a8 8 0 0 1 -16 0a12 12 0 0 1 24 0a16 16 0 0 1 -32 0a20 20 0 0 1 40 0a24 24 0 0 1 -48 0a28 28 0 0 1 56 0a32 32 0 0 1 -64 0"/>',
@@ -103,14 +107,126 @@ export const FOSSILS: readonly Fossil[] = [
   },
 ]
 
-/** How many typed characters uncover a fossil of each size. */
-export const NEED: Record<Size, number> = { small: 150, medium: 600, large: 2000, colossal: 6000 }
+/** How many typed characters uncovered a 0.1.0 fossil of each size; a dig adopted from 0.1.0 keeps it. */
+export const LEGACY_NEED: Record<Size, number> = { small: 150, medium: 600, large: 2000, colossal: 6000 }
 
-/** How often each size is buried, as weights. */
-export const SIZE_WEIGHT: Record<Size, number> = { small: 45, medium: 32, large: 16, colossal: 7 }
+/** The 0.1.0 fossils that count as parts, with the part each one is. */
+export const MIGRATED: Readonly<Record<string, string>> = {
+  trilobite: 'trilobite.body',
+  fish: 'fish.spine',
+  'sea-scorpion': 'sea-scorpion.body',
+  'raptor-skull': 'raptor.skull',
+  'raptor-claw': 'raptor.claw',
+  'pterosaur-wing': 'pterosaur.wing-left',
+  ichthyosaur: 'ichthyosaur.spine',
+  'mammoth-tusk': 'mammoth.tusk-left',
+  'trex-skull': 'tyrannosaur.skull',
+  sauropod: 'sauropod.neck',
+  'rubber-duck': 'rubber-duck.body',
+}
 
-/** How often each rarity is picked among the fossils of one size, as weights. */
-export const RARITY_WEIGHT: Record<Rarity, number> = { common: 100, rare: 40, epic: 15, legendary: 5, absurd: 8 }
+type PartName = { en: string; es: string }
+
+/** Part names, by the part's own id. */
+const PART_NAMES: Record<string, PartName> = {
+  head: { en: 'head', es: 'Cabeza' },
+  body: { en: 'body', es: 'Cuerpo' },
+  tail: { en: 'tail', es: 'Cola' },
+  skull: { en: 'skull', es: 'Cráneo' },
+  spine: { en: 'spine', es: 'Columna' },
+  fins: { en: 'fins', es: 'Aletas' },
+  claws: { en: 'claws', es: 'Pinzas' },
+  jaw: { en: 'jaw', es: 'Mandíbula' },
+  claw: { en: 'claw', es: 'Garra' },
+  arm: { en: 'arm', es: 'Brazo' },
+  leg: { en: 'leg', es: 'Pata' },
+  crest: { en: 'crest', es: 'Cresta' },
+  'wing-left': { en: 'left wing', es: 'Ala izquierda' },
+  'wing-right': { en: 'right wing', es: 'Ala derecha' },
+  ribs: { en: 'ribs', es: 'Costillas' },
+  flipper: { en: 'flipper', es: 'Aleta' },
+  'tusk-left': { en: 'left tusk', es: 'Colmillo izquierdo' },
+  'tusk-right': { en: 'right tusk', es: 'Colmillo derecho' },
+  foreleg: { en: 'foreleg', es: 'Pata delantera' },
+  hindleg: { en: 'hind leg', es: 'Pata trasera' },
+  hip: { en: 'hip', es: 'Cadera' },
+  neck: { en: 'neck', es: 'Cuello' },
+  squeaker: { en: 'squeaker', es: 'Silbato' },
+}
+
+/** A creature: its rarity, its name (Spanish as it reads after "de"), and its parts in drawing order. */
+export type Creature = { id: string; rarity: Rarity; en: string; es: string; parts: readonly { id: string; size: Size }[] }
+
+/** The catalog: 10 creatures, 51 parts, as docs/knowledge/fossil-dig-design.md decides. */
+export const CREATURES: readonly Creature[] = [
+  { id: 'trilobite', rarity: 'common', en: 'Trilobite', es: 'trilobite', parts: [{ id: 'head', size: 'small' }, { id: 'body', size: 'small' }, { id: 'tail', size: 'small' }] },
+  { id: 'fish', rarity: 'common', en: 'Fish', es: 'pez', parts: [{ id: 'skull', size: 'small' }, { id: 'spine', size: 'medium' }, { id: 'fins', size: 'small' }, { id: 'tail', size: 'small' }] },
+  { id: 'sea-scorpion', rarity: 'common', en: 'Sea scorpion', es: 'escorpión marino', parts: [{ id: 'head', size: 'small' }, { id: 'claws', size: 'small' }, { id: 'body', size: 'medium' }, { id: 'tail', size: 'medium' }] },
+  { id: 'raptor', rarity: 'rare', en: 'Raptor', es: 'raptor', parts: [{ id: 'skull', size: 'medium' }, { id: 'jaw', size: 'small' }, { id: 'claw', size: 'small' }, { id: 'arm', size: 'small' }, { id: 'leg', size: 'medium' }, { id: 'tail', size: 'medium' }] },
+  { id: 'pterosaur', rarity: 'rare', en: 'Pterosaur', es: 'pterosaurio', parts: [{ id: 'skull', size: 'medium' }, { id: 'crest', size: 'small' }, { id: 'wing-left', size: 'large' }, { id: 'wing-right', size: 'large' }, { id: 'body', size: 'medium' }, { id: 'leg', size: 'small' }] },
+  { id: 'ichthyosaur', rarity: 'rare', en: 'Ichthyosaur', es: 'ictiosaurio', parts: [{ id: 'skull', size: 'medium' }, { id: 'spine', size: 'large' }, { id: 'ribs', size: 'medium' }, { id: 'flipper', size: 'small' }, { id: 'tail', size: 'medium' }] },
+  { id: 'mammoth', rarity: 'epic', en: 'Mammoth', es: 'mamut', parts: [{ id: 'skull', size: 'large' }, { id: 'tusk-left', size: 'large' }, { id: 'tusk-right', size: 'large' }, { id: 'ribs', size: 'large' }, { id: 'foreleg', size: 'medium' }, { id: 'hindleg', size: 'medium' }] },
+  { id: 'tyrannosaur', rarity: 'epic', en: 'Tyrannosaur', es: 'tiranosaurio', parts: [{ id: 'skull', size: 'large' }, { id: 'jaw', size: 'medium' }, { id: 'arm', size: 'small' }, { id: 'ribs', size: 'large' }, { id: 'hip', size: 'large' }, { id: 'leg', size: 'large' }, { id: 'tail', size: 'large' }] },
+  { id: 'sauropod', rarity: 'legendary', en: 'Sauropod', es: 'saurópodo', parts: [{ id: 'skull', size: 'medium' }, { id: 'neck', size: 'colossal' }, { id: 'ribs', size: 'colossal' }, { id: 'hip', size: 'large' }, { id: 'foreleg', size: 'large' }, { id: 'hindleg', size: 'large' }, { id: 'tail', size: 'colossal' }] },
+  { id: 'rubber-duck', rarity: 'absurd', en: 'Jurassic rubber duck', es: 'patito de hule jurásico', parts: [{ id: 'head', size: 'small' }, { id: 'body', size: 'medium' }, { id: 'squeaker', size: 'small' }] },
+]
+
+/**
+ * A drawing for each kind of part, until the art pass draws each one: the 0.1.0 drawing where a 0.1.0 fossil became
+ * the part, else the kind's shape.
+ */
+const SHAPES: Record<string, string> = {
+  skull: '<path class="b" d="M44 54q14-30 62-30q42 0 52 26q-12 20-56 22q-44 2-58-18z"/><circle class="b" cx="130" cy="44" r="8"/>',
+  head: '<path class="b" d="M60 60q0-34 40-36q40 2 40 36q-20 14-40 14t-40-14z"/><circle class="f" cx="84" cy="48" r="4"/><circle class="f" cx="116" cy="48" r="4"/>',
+  jaw: '<path class="b" d="M36 40q50 34 128 6"/><path class="b" d="M56 52l3 10M74 58l3 10M92 60l3 10M110 58l3 10"/>',
+  tail: '<path class="b" d="M30 40q60 40 140 10"/><path class="b" d="M60 54v-10M84 62v-10M108 64v-10M132 60v-10M152 54v-8"/>',
+  spine: '<path class="b" d="M24 50h152"/><path class="b" d="M40 40v20M60 38v24M80 36v28M100 36v28M120 36v28M140 38v24M160 40v20"/>',
+  ribs: '<path class="b" d="M30 30h140"/><path class="b" d="M50 30q-10 30 0 56M74 30q-10 32 0 60M98 30q-10 34 0 62M122 30q-10 32 0 60M146 30q-10 30 0 56"/>',
+  limb: '<path class="b" d="M60 24q-6 30 34 34q30 4 30 30"/><circle class="f" cx="60" cy="22" r="8"/><circle class="f" cx="124" cy="88" r="8"/>',
+  claw: '<path class="f" d="M70 82q2-58 66-62q-34 14-42 62z"/><circle class="f" cx="82" cy="84" r="8"/>',
+  wing: '<path class="b" d="M30 74l40-10l40-26l64-22"/><path class="b" d="M30 74q60 6 144-58"/>',
+  fin: '<path class="b" d="M50 70q30-50 100-40q-30 20-40 50z"/><path class="b" d="M70 66l30-26M90 70l30-28"/>',
+  body: '<ellipse class="b" cx="100" cy="52" rx="56" ry="26"/><path class="b" d="M70 32v40M100 26v52M130 32v40"/>',
+  tusk: '<path class="b" d="M26 74q30 14 80 2q60-16 70-60"/><path class="b" d="M26 86q36 10 86-6q56-20 64-64"/>',
+  hip: '<path class="b" d="M50 40q50-30 100 0q-10 30-50 40q-40-10-50-40z"/><circle class="b" cx="100" cy="50" r="10"/>',
+  neck: '<path class="b" d="M20 84q60-10 100-40t60-30"/><path class="b" d="M40 74v12M70 66v12M98 54v12M124 40v12M150 28v12"/>',
+  crest: '<path class="b" d="M40 70q60-60 130-50q-40 20-60 50z"/>',
+  squeaker: '<circle class="b" cx="100" cy="50" r="22"/><circle class="f" cx="100" cy="50" r="6"/>',
+}
+const KIND: Record<string, string> = {
+  skull: 'skull', head: 'head', jaw: 'jaw', tail: 'tail', spine: 'spine', ribs: 'ribs', claw: 'claw', claws: 'claw',
+  arm: 'limb', leg: 'limb', foreleg: 'limb', hindleg: 'limb', 'wing-left': 'wing', 'wing-right': 'wing', fins: 'fin',
+  flipper: 'fin', body: 'body', 'tusk-left': 'tusk', 'tusk-right': 'tusk', hip: 'hip', neck: 'neck', crest: 'crest',
+  squeaker: 'squeaker',
+}
+
+/** One part, ready to bury and draw: `creature` is its creature's id, and the rarity is its creature's. */
+export type Part = Fossil & { creature: string }
+
+const LEGACY_ART = new Map(Object.entries(MIGRATED).map(([old, part]) => [part, LEGACY.find(f => f.id === old)!.art]))
+
+export const PARTS: readonly Part[] = CREATURES.flatMap(c =>
+  c.parts.map(p => {
+    const id = `${c.id}.${p.id}`
+    const name = PART_NAMES[p.id]!
+    return { id, creature: c.id, size: p.size, rarity: c.rarity, en: `${c.en} ${name.en}`, es: `${name.es} de ${c.es}`, art: LEGACY_ART.get(id) ?? SHAPES[KIND[p.id]!]! }
+  }),
+)
+
+/** How many typed characters uncover a part of each size. */
+export const NEED: Record<Size, number> = { small: 200, medium: 500, large: 1200, colossal: 2500 }
+
+/** A part's weight in the roll, by its creature's rarity. */
+export const WEIGHT: Record<Rarity, number> = { common: 10, rare: 6, epic: 4, legendary: 3, absurd: 2 }
+
+/** The factor on a part's weight while the whole case needs it for its next grade. */
+export const BOOST = 10
+/** The factor on the first creature's parts until the first full set, so a new collection completes one early. */
+export const STARTER = 20
+/** Grades a creature can reach: one full set of its parts per grade (bronze, silver, gold). */
+export const GRADES = 3
+/** What the very first dig of a new collection buries, so the first session ends with a find. */
+export const FIRST_PART = 'trilobite.head'
 
 /** How large a fossil of each size is drawn, against the small one. */
 export const SCALE: Record<Size, number> = { small: 0.75, medium: 1, large: 1.3, colossal: 1.65 }
@@ -118,5 +234,12 @@ export const SCALE: Record<Size, number> = { small: 0.75, medium: 1, large: 1.3,
 export const SIZES: readonly Size[] = ['small', 'medium', 'large', 'colossal']
 export const RARITIES: readonly Rarity[] = ['common', 'rare', 'epic', 'legendary', 'absurd']
 
-const BY_ID = new Map(FOSSILS.map(f => [f.id, f]))
-export const fossilOf = (id: string): Fossil | undefined => BY_ID.get(id)
+/** A part's own name, without its creature's: "head", "Cabeza". */
+export const partNameOf = (p: Part): PartName => PART_NAMES[p.id.slice(p.creature.length + 1)]!
+
+const PART_BY_ID = new Map(PARTS.map(p => [p.id, p]))
+const LEGACY_BY_ID = new Map(LEGACY.map(f => [f.id, f]))
+export const partOf = (id: string): Part | undefined => PART_BY_ID.get(id)
+export const legacyOf = (id: string): Fossil | undefined => LEGACY_BY_ID.get(id)
+/** What a stored dig names: a part, or a 0.1.0 fossil. */
+export const buriedOf = (id: string): Fossil | undefined => PART_BY_ID.get(id) ?? LEGACY_BY_ID.get(id)
