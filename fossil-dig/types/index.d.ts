@@ -18,6 +18,12 @@ export type Collection = Record<string, { count: number; firstFoundAt: number }>
 export type Parts = Record<string, [number, number]>
 
 /**
+ * The trophy case, under the store key `trophies`: when each creature was assembled, by creature id. Assembling keeps
+ * the parts, and the roll never reads this key.
+ */
+export type Trophies = Record<string, number>
+
+/**
  * What this session last read from the store: the dig, every part's count with the 0.1.0 fossils that became parts
  * added in, and the 0.1.0 fossils that did not (the first-season shelf).
  */
@@ -40,7 +46,11 @@ declare module 'claude-code' {
       step: number
       /** The part or fossil just uncovered, shown whole for a few seconds, or ''. */
       found: string
-      /** How many finds this session has shown, so only the newest one's timer takes it back. */
+      /** The trophy case as last read from or written to the store. */
+      trophies: Shaped<Trophies>
+      /** The creature just assembled, shown whole on the dune for a few seconds, or ''. */
+      assembled: string
+      /** How many finds and assemblies this session has shown, so only the newest one's timer takes it back. */
       finds: number
     }
   }

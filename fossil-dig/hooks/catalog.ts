@@ -213,6 +213,32 @@ export const PARTS: readonly Part[] = CREATURES.flatMap(c =>
   }),
 )
 
+const r2 = (n: number): string => (Math.round(n * 100) / 100).toString()
+
+/**
+ * A creature drawn whole for the trophy case and the dune: its parts' drawings in a grid inside the same 200 by 100
+ * box, the strokes kept thick at the smaller scale. Its id is `trophy:<creature>`, never a part's or a 0.1.0 fossil's.
+ */
+export function wholeOf(c: Creature): Fossil {
+  const ps = PARTS.filter(p => p.creature === c.id)
+  const cols = ps.length <= 3 ? ps.length : Math.ceil(ps.length / 2)
+  const rows = Math.ceil(ps.length / cols)
+  const s = Math.min(1 / cols, 1 / rows)
+  const art = ps
+    .map((p, i) => {
+      const row = Math.floor(i / cols)
+      // A shorter last row is centred under the one above.
+      const inRow = row === rows - 1 ? ps.length - row * cols : cols
+      const x = (200 - inRow * 200 * s) / 2 + (i % cols) * 200 * s
+      const y = (100 - rows * 100 * s) / 2 + row * 100 * s
+      // The class sets a 5-unit stroke; at the grid's scale it is drawn 3 units wide, so the bones still read.
+      const bones = p.art.replaceAll('class="b"', `class="b" style="stroke-width:${r2(3 / s)}"`)
+      return `<g transform="translate(${r2(x)} ${r2(y)}) scale(${r2(s)})">${bones}</g>`
+    })
+    .join('')
+  return { id: `trophy:${c.id}`, size: 'colossal', rarity: c.rarity, en: c.en, es: c.es.charAt(0).toUpperCase() + c.es.slice(1), art }
+}
+
 /** How many typed characters uncover a part of each size. */
 export const NEED: Record<Size, number> = { small: 200, medium: 500, large: 1200, colossal: 2500 }
 

@@ -5,14 +5,15 @@
 // so there the dig is a status line.
 //
 // Store keys: `dig-2` the dig, `parts` the parts found since 0.2.0, `collection` the 0.1.0 fossils (a dig adopted from
-// 0.1.0 still ends in one, written there as 0.1.0 writes it), and `dig`, the 0.1.0 dig, read once and never written.
+// 0.1.0 still ends in one, written there as 0.1.0 writes it), `trophies` the creatures assembled, and `dig`, the 0.1.0
+// dig, read once and never written.
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Collection, Dig, Parts, Rarity, Size, View } from '../types'
-import { buriedOf, CREATURES, FIRST_PART, LEGACY, partNameOf, partOf, PARTS, RARITIES, SIZES } from './catalog'
+import type { Collection, Dig, Parts, Rarity, Size, Trophies, View } from '../types'
+import { buriedOf, CREATURES, FIRST_PART, LEGACY, partNameOf, partOf, PARTS, RARITIES, SIZES, wholeOf } from './catalog'
 import type { Creature, Fossil, Part } from './catalog'
-import { charsOf, collect, collectionOf, collectPart, countsOf, dig, digOf, freshDig, legacyDigOf, partsOf, rollPart, shareAt, shelfOf, STEPS, stepOf, withFind } from './dig'
+import { assemble, charsOf, collect, collectionOf, collectPart, countsOf, dig, digOf, freshDig, gradeOf, legacyDigOf, partsOf, rollPart, shareAt, shelfOf, STEPS, stepOf, trophiesOf, withFind } from './dig'
 import { artSvg, sceneSvg } from './scene'
 
 const PLUGIN = 'fossil-dig'
@@ -37,6 +38,8 @@ const pending = atom({ plugin: 'fossil-dig', key: 'pending' } as const, 0)
 const view = atom({ plugin: 'fossil-dig', key: 'view' } as const, EMPTY_VIEW, { shape: 'view-2' })
 const step = atom({ plugin: 'fossil-dig', key: 'step' } as const, -1)
 const found = atom({ plugin: 'fossil-dig', key: 'found' } as const, '')
+const trophies = atom({ plugin: 'fossil-dig', key: 'trophies' } as const, {} as Trophies, { shape: 'trophies-1' })
+const assembled = atom({ plugin: 'fossil-dig', key: 'assembled' } as const, '')
 const finds = atom({ plugin: 'fossil-dig', key: 'finds' } as const, 0)
 
 /** What the mod says, by language. English is the complete base. */
@@ -66,6 +69,12 @@ export const EN = {
   off: 'The dune is hidden and the app’s own look is back. Your dig goes on.',
   notDrawn: (reason: string) => `Saved. This window does not draw the backdrop: ${reason}`,
   unknownArg: (arg: string) => `No such option: ${arg}. Use /fosiles, /fosiles on or /fosiles off.`,
+  assemble: (name: string) => `Assemble: ${name}`,
+  case: 'Trophy case',
+  caseNote: 'Assembling keeps the parts: duplicates raise a trophy’s grade.',
+  grade: ['Assembled', 'Bronze', 'Silver', 'Gold'] as readonly string[],
+  assembledToast: (name: string) => `Assembled: ${name}. It is in your trophy case.`,
+  altAssembled: (name: string) => `A night dune with a creature just assembled: ${name}`,
 }
 
 const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
@@ -96,6 +105,12 @@ export const ES: typeof EN = {
   off: 'La duna está oculta y vuelve el aspecto propio de la app. Tu excavación sigue.',
   notDrawn: reason => `Guardado. Esta ventana no dibuja el fondo: ${reason}`,
   unknownArg: arg => `No existe esa opción: ${arg}. Usa /fosiles, /fosiles on o /fosiles off.`,
+  assemble: name => `Armar: ${name}`,
+  case: 'Vitrina de trofeos',
+  caseNote: 'Armar conserva las partes: los duplicados suben el grado de un trofeo.',
+  grade: ['Armado', 'Bronce', 'Plata', 'Oro'],
+  assembledToast: name => `Armaste: ${name}. Ya está en tu vitrina de trofeos.`,
+  altAssembled: name => `Una duna de noche con una criatura recién armada: ${name}`,
 }
 
 /**
@@ -203,8 +218,36 @@ async function load($: EngineInterface): Promise<View> {
     const legacy = legacyDigOf(await $.store.get('dig'))
     d = await change($, DIG, v => digOf(v) ?? legacy ?? firstDig(now, parts, collection), x => x)
   }
+  const t = trophiesOf(await $.store.get('trophies'))
+  await update($, trophies, () => t)
   const v = viewOf(d, parts, collection)
   return await update($, view, () => v)
+}
+
+/**
+ * Assembles a creature into the trophy case, judged on the parts the store holds now. Written with a versioned write,
+ * so two windows pressing at once make one trophy, and only the press that made it shows the moment.
+ */
+async function assembleCreature($: EngineInterface, id: string): Promise<void> {
+  const now = await $.clock.now()
+  const counts = countsOf(partsOf(await $.store.get('parts')), collectionOf(await $.store.get('collection')))
+  let isMade = false
+  const t = await change($, 'trophies', trophiesOf, was => {
+    const next = assemble(was, counts, id, now)
+    isMade = next !== was
+    return next
+  })
+  await update($, trophies, () => t)
+  const c = CREATURES.find(x => x.id === id)
+  if (isMade && c) await showAssembled($, c)
+  else $.ui.invalidate('ui.render')
+}
+
+/** A creature just assembled: a toast, and the whole creature on the sand for a few seconds. */
+async function showAssembled($: EngineInterface, c: Creature): Promise<void> {
+  const S = await stringsOf($)
+  $.ui.toast(S.assembledToast(S.creature(c)))
+  await moment($, '', c.id)
 }
 
 /** Redraws the backdrop and the terminal's line when the uncovered share has moved a step. */
@@ -279,14 +322,21 @@ async function flushOnce($: EngineInterface): Promise<void> {
 async function show($: EngineInterface, f: Fossil): Promise<void> {
   const S = await stringsOf($)
   $.ui.toast(S.toast(S.name(f), S.rarity[f.rarity]))
+  await moment($, f.id, '')
+}
+
+/** Shows a find or an assembled creature on the dune for FOUND_MS; a newer moment replaces it and outlives its timer. */
+async function moment($: EngineInterface, fossil: string, creature: string): Promise<void> {
   const id = await update($, finds, n => n + 1)
-  await update($, found, () => f.id)
+  await update($, found, () => fossil)
+  await update($, assembled, () => creature)
   $.ui.invalidate('ui.render')
   $.clock.after(FOUND_MS, () => {
     read($, finds)
       .then(async n => {
         if (n !== id) return
         await update($, found, () => '')
+        await update($, assembled, () => '')
         $.ui.invalidate('ui.render')
       })
       .catch(log($))
@@ -386,7 +436,12 @@ export const register: Register = on => {
     if (e.props.plugin !== PLUGIN || e.props.scene !== SCENE) return next(e)
     const ui = $.ui.resolve(e)
     if (!('Svg' in ui)) return next(e)
-    const [v, p, justFound, S] = await Promise.all([read($, view), read($, pending), read($, found), stringsOf($)])
+    const [v, p, justFound, justMade, S] = await Promise.all([read($, view), read($, pending), read($, found), read($, assembled), stringsOf($)])
+    const made = CREATURES.find(c => c.id === justMade)
+    if (made) {
+      const whole = wholeOf(made)
+      return <ui.Svg source={sceneSvg(whole, 1, true)} alt={S.altAssembled(S.name(whole))} />
+    }
     const shown = justFound ? buriedOf(justFound) : undefined
     if (shown) return <ui.Svg source={sceneSvg(shown, 1, true)} alt={S.altFound(S.name(shown))} />
     const f = buriedOf(v.dig.fossil)!
@@ -398,9 +453,10 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const ui = $.ui.resolve(e)
-    const { Box, Text } = ui
+    const { Box, Button, Text } = ui
     const S = await stringsOf($)
-    const [v, p] = await Promise.all([read($, view), read($, pending)])
+    const [v, p, t] = await Promise.all([read($, view), read($, pending), read($, trophies)])
+    const cased = CREATURES.filter(c => t[c.id] !== undefined)
     const f = buriedOf(v.dig.fossil)!
     const pct = Math.floor(shareAt(v.dig, p, await $.clock.now()) * 100)
     const owned = Object.keys(v.parts).length
@@ -420,13 +476,36 @@ export const register: Register = on => {
         <Text bold>{S.count(owned, PARTS.length)}</Text>
         <Text color="subtle">{S.digging(S.size[f.size], pct)}</Text>
         {owned === 0 && shelf.length === 0 ? <Text color="subtle">{S.none}</Text> : null}
+        {cased.length ? (
+          <Box flexDirection="column" rowGap="sm">
+            <Text bold>{S.case}</Text>
+            <Text size="footnote" color="subtle">{S.caseNote}</Text>
+            {cased.map(c => {
+              const whole = wholeOf(c)
+              return (
+                <Box key={whole.id} flexDirection="row" columnGap="sm" alignItems="center">
+                  {'Svg' in ui ? <ui.Svg source={artSvg(whole)} alt={S.name(whole)} width={66} height={36} /> : null}
+                  <Box flexDirection="column" minWidth={0} flexShrink={1}>
+                    <Text wrap="truncate-end">{S.name(whole)}</Text>
+                    <Text size="footnote" color={RARITY_COLOR[c.rarity]}>{`${S.rarity[c.rarity]} · ${S.grade[gradeOf(v.parts, c.id)]}`}</Text>
+                  </Box>
+                </Box>
+              )
+            })}
+          </Box>
+        ) : null}
         {CREATURES.map(c => {
           const ps = PARTS.filter(x => x.creature === c.id)
           const have = ps.filter(x => v.parts[x.id])
           const lack = ps.filter(x => !v.parts[x.id])
+          // The press reads the store again, so a part this view has not seen yet cannot assemble an incomplete creature.
+          const canAssemble = lack.length === 0 && t[c.id] === undefined
           return (
             <Box key={c.id} flexDirection="column" rowGap="sm">
               <Text bold color={RARITY_COLOR[c.rarity]}>{S.owned(S.creature(c), have.length, ps.length)}</Text>
+              {canAssemble ? (
+                <Button key={`assemble-${c.id}`} variant="primary" label={S.assemble(S.creature(c))} onPress={() => assembleCreature($, c.id).catch(log($))} />
+              ) : null}
               {have.map(x => row(x, v.parts[x.id]!.count))}
               {lack.length ? <Text size="footnote" color="subtle">{S.missing(lack.map(S.partName).join(', '))}</Text> : null}
             </Box>

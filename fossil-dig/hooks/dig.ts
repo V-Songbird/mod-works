@@ -1,5 +1,5 @@
 // The rules of the dig, as plain functions of the stored values and the time, so tests can pin them.
-import type { Collection, Dig, Parts } from '../types'
+import type { Collection, Dig, Parts, Trophies } from '../types'
 import { BOOST, buriedOf, CREATURES, GRADES, LEGACY, LEGACY_NEED, legacyOf, MIGRATED, NEED, PARTS, partOf, STARTER, WEIGHT } from './catalog'
 import type { Fossil, Part } from './catalog'
 
@@ -105,6 +105,21 @@ export function gradeOf(counts: Collection, creature: string): number {
   const c = CREATURES.find(x => x.id === creature)!
   return Math.min(GRADES, ...c.parts.map(p => counts[`${c.id}.${p.id}`]?.count ?? 0))
 }
+
+/** The stored trophy case, read by shape only, so a later version's creature survives this one's write-back. */
+export function trophiesOf(v: unknown): Trophies {
+  const out: Trophies = {}
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return out
+  for (const [id, at] of Object.entries(v as Record<string, unknown>)) if (typeof at === 'number' && Number.isFinite(at)) out[id] = at
+  return out
+}
+
+/**
+ * The case with `creature` assembled at `now`: the same case when the creature is already in it or not every one of
+ * its parts is owned. Nothing is consumed.
+ */
+export const assemble = (t: Trophies, counts: Collection, creature: string, now: number): Trophies =>
+  t[creature] !== undefined || !CREATURES.some(c => c.id === creature) || gradeOf(counts, creature) < 1 ? t : { ...t, [creature]: now }
 
 /**
  * Each part's weight in the next roll, in PARTS order: its creature's rarity weight, BOOST times while the case needs
