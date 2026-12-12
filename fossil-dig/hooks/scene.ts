@@ -2,6 +2,7 @@
 // the detail (sky depth, ripples, strata, the spoil heap, moonlight) is drawn from those colors at an opacity.
 import { SCALE } from './catalog'
 import type { Fossil } from './catalog'
+import { band, Canvas, FRAME, seq } from './pixel'
 
 /** Night first, and a moonlit variant the scene takes in the app's light mode. */
 export const PALETTE = {
@@ -14,7 +15,7 @@ type Palette = (typeof PALETTE)['night'] | (typeof PALETTE)['moonlit']
 const css = (p: Palette): string =>
   `.sky{fill:${p.sky}}.far{fill:${p.far}}.mid{fill:${p.mid}}.near{fill:${p.near}}.pit{fill:${p.pit}}` +
   `.b,.t{fill:none;stroke:${p.bone};stroke-width:5;stroke-linecap:round;stroke-linejoin:round}.t{stroke-width:3}.f{fill:${p.bone}}` +
-  `.a{fill:${p.amber};opacity:.85}.grain{fill:${p.grain}}.spoil{fill:${p.grain};opacity:.35}.star,.moon,.glow{fill:${p.bone}}`
+  `.a{fill:${p.amber};opacity:.85}.grain{fill:${p.grain}}.spoil{fill:${p.grain};opacity:.35}.glow{fill:${p.bone}}`
 
 /**
  * The light's colors, for a drawing that is shaded: a bone lit toward the moon at the upper right, the night's grain on
@@ -51,90 +52,122 @@ const SURFACE =
   '<feComposite in="shine" in2="SourceAlpha" operator="in" result="gloss"/>' +
   '<feComposite in="gloss" in2="body" operator="arithmetic" k2=".55" k3="1"/></filter>'
 
-/** The scene's own classes: the sky's gradients, the sand's lines and the moon's light, each from a palette color. */
+/** The dig's own classes: the sand's lines and marks, the strata and the tool, each from a palette color. */
 const sceneCss = (p: Palette): string =>
   lightCss(p) +
-  `.zen{stop-color:${p.pit}}.hor{stop-color:${p.far}}.lum{stop-color:${p.bone}}` +
-  `.rip{fill:none;stroke:${p.grain};stroke-width:2;stroke-linecap:round}.crest{fill:none;stroke:${p.grain};stroke-width:3}` +
-  `.dot{fill:${p.grain}}.crater{fill:${p.grain}}.cap{fill:${p.grain}}.clump{fill:${p.amber}}` +
+  `.rip{fill:none;stroke:${p.grain};stroke-width:2;stroke-linecap:round}` +
+  `.dot{fill:${p.grain}}.cap{fill:${p.grain}}.clump{fill:${p.amber}}` +
   `.st{fill:none;stroke-linecap:round}.s1{stroke:${p.grain}}.s2{stroke:${p.amber}}.s3{stroke:${p.pit}}` +
   `.tool{fill:none;stroke:${p.grain};stroke-width:5;stroke-linecap:round}.blade{fill:${p.grain}}`
 
+/**
+ * The pixel sky's and dunes' inks (`q` and the canvas's class): a tone of the palette, its shades at an opacity. The
+ * zenith darkens with the pit at night and with the far sand in light mode; the stars go out in light mode.
+ */
+const pixelCss = (p: Palette): string =>
+  `.qs{fill:${p.sky}}.qf{fill:${p.far}}.qm{fill:${p.mid}}.qn{fill:${p.near}}.qg{fill:${p.grain}}.qmo{fill:${p.bone}}`
+const PIXEL_NIGHT =
+  `${pixelCss(PALETTE.night)}.qst{fill:${PALETTE.night.bone}}.qz{fill:${PALETTE.night.pit};fill-opacity:.8}` +
+  `.qsh{fill:${PALETTE.night.pit};fill-opacity:.4}.qlip{fill:${PALETTE.night.grain};fill-opacity:.45}`
+const PIXEL_MOONLIT =
+  `${pixelCss(PALETTE.moonlit)}.qst{fill-opacity:0}.qz{fill:${PALETTE.moonlit.far};fill-opacity:.55}` +
+  `.qsh{fill:${PALETTE.moonlit.pit};fill-opacity:.2}.qlip{fill:${PALETTE.moonlit.bone};fill-opacity:.6}`
+
 const STYLE =
-  `<style>${css(PALETTE.night)}${sceneCss(PALETTE.night)}` +
-  `.star{opacity:.45}.star.hi{opacity:.75}.moon{opacity:.6}.glow{opacity:.1}.zen{stop-opacity:.8}.hor{stop-opacity:.7}` +
-  `.band{opacity:1}.rip{opacity:.18}.crest{opacity:.14}.dot{opacity:.22}.crater{opacity:.35}.sh{opacity:.42}` +
+  `<style>${css(PALETTE.night)}${sceneCss(PALETTE.night)}${PIXEL_NIGHT}` +
+  `.glow{opacity:.1}.rip{opacity:.18}.dot{opacity:.22}.sh{opacity:.42}` +
   `.lit{opacity:.9}.f{fill:url(#fd-vol)}` +
   `.spoil{opacity:.5}.cap{opacity:.25}.clump{opacity:.3}.tool{opacity:.7}.blade{opacity:.6}` +
-  `@media (prefers-color-scheme: light){${css(PALETTE.moonlit)}${sceneCss(PALETTE.moonlit)}` +
-  `.star,.star.hi,.band,.lit{opacity:0}.f{fill:url(#fd-vol)}.moon{opacity:.75}.glow{opacity:.2}.zen{stop-opacity:.12}.hor{stop-opacity:.35}` +
-  `.rip{opacity:.3}.crest{opacity:.22}.dot{opacity:.28}.crater{opacity:.3}.sh{opacity:.26}.cap{opacity:.35}.clump{opacity:.4}}</style>`
+  `@media (prefers-color-scheme: light){${css(PALETTE.moonlit)}${sceneCss(PALETTE.moonlit)}${PIXEL_MOONLIT}` +
+  `.lit{opacity:0}.f{fill:url(#fd-vol)}.glow{opacity:.2}` +
+  `.rip{opacity:.3}.dot{opacity:.28}.sh{opacity:.26}.cap{opacity:.35}.clump{opacity:.4}}</style>`
 
 const r1 = (n: number): string => (Math.round(n * 10) / 10).toString()
 
-/** A fixed sequence, so the scene is the same string every time it is drawn. */
-function seq(seed: number): () => number {
-  let x = seed
-  return () => {
-    x = (x * 1103515245 + 12345) % 2147483648
-    return x / 2147483648
-  }
-}
+/** The sand's grain, for the mound under the dig. */
+const SAND =
+  '<pattern id="fd-sand" width="23" height="17" patternUnits="userSpaceOnUse">' +
+  '<circle class="dot" cx="4" cy="5" r="1"/><circle class="dot" cx="15" cy="2" r=".8"/><circle class="dot" cx="11" cy="12" r="1.1"/></pattern>'
 
-// The window crops the dune's frame: the sky's detail stays inside x 140 to 1460 and y 160 to 840, which every shape
-// from 4:3 to 21:9 shows.
-const STARS = (() => {
-  const next = seq(7)
-  let out = ''
-  for (let i = 0; i < 34; i++) {
-    const x = 60 + next() * 1480
-    const y = 40 + next() * next() * 520
-    const r = 0.7 + next() * 1
-    out += `<circle class="star${r > 1.5 ? ' hi' : ''}" cx="${r1(x)}" cy="${r1(y)}" r="${r1(r)}"/>`
+/** A dune's crest: its height in logical pixels at each column, two waves so no two crests repeat. */
+const crest =
+  (base: number, a: number, f: number, ph: number) =>
+  (x: number): number =>
+    Math.round(base + a * Math.sin(x * f + ph) + (a / 3) * Math.sin(x * f * 2.3 + ph * 2))
+
+/** Far, middle and near dunes, back to front. */
+const DUNES: readonly (readonly [string, (x: number) => number])[] = [
+  ['f', crest(148, 16, 0.034, 0.5)],
+  ['m', crest(180, 13, 0.029, 2.1)],
+  ['n', crest(212, 10, 0.024, 4.0)],
+]
+
+/** The runs of columns from 0 to the frame's width where `on` holds, as [from, to) pairs. */
+function runs(on: (x: number) => boolean): [number, number][] {
+  const out: [number, number][] = []
+  for (let x = 0; x < FRAME.w; x++) {
+    if (!on(x)) continue
+    const last = out[out.length - 1]
+    if (last && last[1] === x) last[1] = x + 1
+    else out.push([x, x + 1])
   }
   return out
-})()
-
-/** Rows of short wind ripples between two heights of a dune, mostly at the sides where the glass does not cover them. */
-function ripples(seed: number, y0: number, y1: number, rows: number): string {
-  const next = seq(seed)
-  let d = ''
-  for (let i = 0; i < rows; i++) {
-    const y = y0 + ((y1 - y0) * i) / rows
-    for (let x = 20 + next() * 60; x < 1580; x += 90 + next() * 110) {
-      const len = 40 + next() * 50
-      d += `M${r1(x)} ${r1(y + next() * 14)}q${r1(len / 2)} -5 ${r1(len)} 0`
-    }
-  }
-  return `<path class="rip" d="${d}"/>`
 }
 
-const FAR = 'M0 640Q260 560 560 610T1100 590T1600 600'
-const MID = 'M0 760Q320 680 700 730T1300 700T1600 720'
-const NEAR = 'M0 860Q360 800 760 850T1600 830'
-
-/** The sky and the dunes, the same in every scene. */
-const GROUND =
-  '<defs>' +
-  // A style attribute, since the classes' own stop-opacity would override a plain attribute.
-  '<linearGradient id="fd-sky" x2="0" y2="1"><stop class="zen" offset="0"/><stop class="zen" offset=".45" style="stop-opacity:0"/>' +
-  '<stop class="hor" offset=".45" style="stop-opacity:0"/><stop class="hor" offset=".64"/></linearGradient>' +
-  '<radialGradient id="fd-halo"><stop class="lum" offset="0" stop-opacity=".22"/><stop class="lum" offset="1" stop-opacity="0"/></radialGradient>' +
-  '<radialGradient id="fd-band"><stop class="lum" offset="0" stop-opacity=".07"/><stop class="lum" offset="1" stop-opacity="0"/></radialGradient>' +
-  '<pattern id="fd-sand" width="23" height="17" patternUnits="userSpaceOnUse">' +
-  '<circle class="dot" cx="4" cy="5" r="1"/><circle class="dot" cx="15" cy="2" r=".8"/><circle class="dot" cx="11" cy="12" r="1.1"/></pattern>' +
-  '</defs>' +
-  '<rect class="sky" width="1600" height="1000"/><rect fill="url(#fd-sky)" width="1600" height="1000"/>' +
-  '<ellipse class="band" fill="url(#fd-band)" cx="800" cy="300" rx="760" ry="120" transform="rotate(-14 800 300)"/>' +
-  STARS +
-  '<circle fill="url(#fd-halo)" cx="1300" cy="250" r="170"/>' +
-  '<g><circle class="moon" cx="1300" cy="250" r="40"/><circle class="crater" cx="1288" cy="240" r="9"/>' +
-  '<circle class="crater" cx="1314" cy="262" r="6"/><circle class="crater" cx="1306" cy="232" r="4"/></g>' +
-  `<path class="far" d="${FAR}V1000H0Z"/><path class="crest" d="${FAR}"/>` +
-  `<path class="mid" d="${MID}V1000H0Z"/><path class="crest" d="${MID}"/>` +
-  ripples(3, 720, 800, 3) +
-  `<path class="near" d="${NEAR}V1000H0Z"/><path fill="url(#fd-sand)" d="${NEAR}V1000H0Z"/>` +
-  ripples(5, 880, 990, 5)
+/**
+ * The sky and the dunes, the same in every scene: pixel art in the 400 by 250 frame, cropped to fill the window. Flat
+ * areas are shapes, the zenith's dithers are patterns, and the detail is one path of runs per ink. The sky's detail (stars,
+ * the moon and its halo) stays inside x 37 to 363 and y 42 to 208, which every window from 4:3 to 21:9 shows.
+ */
+const GROUND = (() => {
+  const sky = new Canvas()
+  const next = seq(5)
+  for (let i = 0; i < 40; i++) {
+    const x = 38 + Math.floor(next() * 324)
+    const y = 43 + Math.floor(next() * next() * 95)
+    sky.set(x, y, 'st@.7')
+    if (next() < 0.15) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) sky.set(x + dx, y + dy, 'st@.35')
+  }
+  // The moon at the upper right: a stepped disc with two craters, and a dithered halo that thins outward.
+  const mx = 325
+  const my = 62
+  const mr = 10
+  for (let y = -mr - 8; y <= mr + 8; y++)
+    for (let x = -mr - 8; x <= mr + 8; x++) {
+      const d = Math.hypot(x, y)
+      if (d <= mr) sky.set(mx + x, my + y, Math.hypot(x + 3, y + 2) < 2.6 || Math.hypot(x - 4, y - 3) < 2 ? 'g@.6' : 'mo')
+      else if (d <= mr + 8 && (x + y) % 2 === 0 && next() < 1.1 - (d - mr) / 8) sky.set(mx + x, my + y, 'mo@.12')
+    }
+  let dunes = ''
+  for (const [ink, t] of DUNES) {
+    // The moon lights the faces that fall toward the right; a face that rises toward it is shaded under its crest, deeper
+    // where it is steeper, and only a lit face has a lit lip.
+    const slope = (x: number): number => t(Math.min(FRAME.w - 1, x + 10)) - t(Math.max(0, x - 10))
+    const depth = (x: number): number => t(x) + Math.min(12, 1 + Math.round(-slope(x) * 0.6))
+    const lip = (x: number): number => t(x) + 1
+    dunes +=
+      `<path class="q${ink}" d="${band(0, FRAME.w, t, () => FRAME.h)}"/>` +
+      `<path class="qsh" d="${runs(x => slope(x) < 0).map(([a, b]) => band(a, b, t, depth)).join('')}"/>` +
+      `<path class="qlip" d="${runs(x => slope(x) >= 0).map(([a, b]) => band(a, b, t, lip)).join('')}"/>`
+    // Short wind ripples on the dune's face, each a few pixels with a one-pixel rise in its middle.
+    const sand = new Canvas()
+    for (let i = 0; i < 18; i++) {
+      const x = Math.floor(next() * 390)
+      const y = t(x) + 5 + Math.floor(next() * 14)
+      const len = 4 + Math.floor(next() * 4)
+      for (let k = 0; k < len; k++) sand.set(x + k, y - (k === 0 || k === len - 1 ? 0 : 1), 'g@.3')
+    }
+    dunes += sand.svg('q')
+  }
+  return (
+    `<svg width="100%" height="100%" viewBox="0 0 ${FRAME.w} ${FRAME.h}" preserveAspectRatio="xMidYMid slice" shape-rendering="crispEdges">` +
+    '<defs><pattern id="fd-d2" width="2" height="2" patternUnits="userSpaceOnUse"><rect class="qz" width="1" height="1"/><rect class="qz" x="1" y="1" width="1" height="1"/></pattern>' +
+    '<pattern id="fd-d4" width="4" height="4" patternUnits="userSpaceOnUse"><rect class="qz" width="1" height="1"/><rect class="qz" x="2" y="2" width="1" height="1"/></pattern></defs>' +
+    `<rect class="qs" width="${FRAME.w}" height="${FRAME.h}"/><rect class="qz" width="${FRAME.w}" height="38"/>` +
+    `<rect fill="url(#fd-d2)" y="38" width="${FRAME.w}" height="28"/><rect fill="url(#fd-d4)" y="66" width="${FRAME.w}" height="28"/>` +
+    `<g id="fd-sky">${sky.svg('q')}</g>${dunes}</svg>`
+  )
+})()
 
 /**
  * The whole scene: the dune, and the fossil at the foot of the left side, uncovered by `share` (0 to 1). A `found`
@@ -192,7 +225,7 @@ export function sceneSvg(fossil: Fossil, share: number, found: boolean): string 
   const mound = `M0 1000V${r1(top + 10)}Q${r1(cx)} ${r1(top - 65)} ${r1(x1 + 120)} ${r1(top + 40)}Q${r1(x1 + 260)} ${r1(top + 90)} ${r1(x1 + 320)} 1000Z`
   const dig =
     // The drawing is written once and used three times; its lighting lives here, ahead of the dig it is measured by.
-    `<defs><g id="fd-art">${fossil.art}</g>${VOLUME}${SURFACE}</defs>` +
+    `<defs><g id="fd-art">${fossil.art}</g>${VOLUME}${SURFACE}${SAND}</defs>` +
     `<path class="near" d="${mound}"/><path fill="url(#fd-sand)" d="${mound}"/>` +
     '<g id="fd-dig">' +
     `<clipPath id="fd-pit"><ellipse cx="${cx}" cy="${r1(cy + 6)}" rx="${r1(rx)}" ry="${r1(ry)}"/></clipPath>` +
@@ -216,7 +249,7 @@ export function sceneSvg(fossil: Fossil, share: number, found: boolean): string 
     // and stays pinned to the lower left. Nested in a cropped frame, the dig was cut off in a window narrower than 16:10.
     '<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">' +
     STYLE +
-    `<svg width="100%" height="100%" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">${GROUND}</svg>` +
+    GROUND +
     `<svg width="100%" height="100%" viewBox="0 0 1600 1000" preserveAspectRatio="xMinYMax meet">${dig}</svg>` +
     '</svg>'
   )
