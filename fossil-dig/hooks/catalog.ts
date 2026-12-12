@@ -1,8 +1,10 @@
 // What can be buried. Since 0.2.0 a find is one part of a creature; a part's id in the store is `<creature>.<part>`.
-// The 24 fossils of 0.1.0 stay as LEGACY: a 0.1.0 dig still ends in one, eleven of them count as parts, and the
-// others sit on the first-season shelf. Each drawing fits a 200 by 100 box: class `b` is a bone stroke, `f` a bone
-// fill, `a` an amber fill. Ids never change once released: a stored count is found by its id.
+// The 24 fossils of 0.1.0 stay as LEGACY, drawn as in 0.1.0: a 0.1.0 dig still ends in one, eleven of them count as parts,
+// and the others sit on the first-season shelf. Each drawing fits a 200 by 100 box: class `b` is a bone stroke, `t` a
+// thin one, `f` a bone fill, `a` an amber fill. Parts and assembled creatures are drawn in art.ts. Ids never change once
+// released: a stored count is found by its id.
 import type { Rarity, Size } from '../types'
+import { artOf } from './art'
 
 /** Anything that can lie in the dune: a part, or a 0.1.0 fossil. */
 export type Fossil = { id: string; size: Size; rarity: Rarity; en: string; es: string; art: string }
@@ -171,53 +173,24 @@ export const CREATURES: readonly Creature[] = [
   { id: 'rubber-duck', rarity: 'absurd', en: 'Jurassic rubber duck', es: 'patito de hule jurásico', parts: [{ id: 'head', size: 'small' }, { id: 'body', size: 'medium' }, { id: 'squeaker', size: 'small' }] },
 ]
 
-/**
- * A drawing for each kind of part, until the art pass draws each one: the 0.1.0 drawing where a 0.1.0 fossil became
- * the part, else the kind's shape.
- */
-const SHAPES: Record<string, string> = {
-  skull: '<path class="b" d="M44 54q14-30 62-30q42 0 52 26q-12 20-56 22q-44 2-58-18z"/><circle class="b" cx="130" cy="44" r="8"/>',
-  head: '<path class="b" d="M60 60q0-34 40-36q40 2 40 36q-20 14-40 14t-40-14z"/><circle class="f" cx="84" cy="48" r="4"/><circle class="f" cx="116" cy="48" r="4"/>',
-  jaw: '<path class="b" d="M36 40q50 34 128 6"/><path class="b" d="M56 52l3 10M74 58l3 10M92 60l3 10M110 58l3 10"/>',
-  tail: '<path class="b" d="M30 40q60 40 140 10"/><path class="b" d="M60 54v-10M84 62v-10M108 64v-10M132 60v-10M152 54v-8"/>',
-  spine: '<path class="b" d="M24 50h152"/><path class="b" d="M40 40v20M60 38v24M80 36v28M100 36v28M120 36v28M140 38v24M160 40v20"/>',
-  ribs: '<path class="b" d="M30 30h140"/><path class="b" d="M50 30q-10 30 0 56M74 30q-10 32 0 60M98 30q-10 34 0 62M122 30q-10 32 0 60M146 30q-10 30 0 56"/>',
-  limb: '<path class="b" d="M60 24q-6 30 34 34q30 4 30 30"/><circle class="f" cx="60" cy="22" r="8"/><circle class="f" cx="124" cy="88" r="8"/>',
-  claw: '<path class="f" d="M70 82q2-58 66-62q-34 14-42 62z"/><circle class="f" cx="82" cy="84" r="8"/>',
-  wing: '<path class="b" d="M30 74l40-10l40-26l64-22"/><path class="b" d="M30 74q60 6 144-58"/>',
-  fin: '<path class="b" d="M50 70q30-50 100-40q-30 20-40 50z"/><path class="b" d="M70 66l30-26M90 70l30-28"/>',
-  body: '<ellipse class="b" cx="100" cy="52" rx="56" ry="26"/><path class="b" d="M70 32v40M100 26v52M130 32v40"/>',
-  tusk: '<path class="b" d="M26 74q30 14 80 2q60-16 70-60"/><path class="b" d="M26 86q36 10 86-6q56-20 64-64"/>',
-  hip: '<path class="b" d="M50 40q50-30 100 0q-10 30-50 40q-40-10-50-40z"/><circle class="b" cx="100" cy="50" r="10"/>',
-  neck: '<path class="b" d="M20 84q60-10 100-40t60-30"/><path class="b" d="M40 74v12M70 66v12M98 54v12M124 40v12M150 28v12"/>',
-  crest: '<path class="b" d="M40 70q60-60 130-50q-40 20-60 50z"/>',
-  squeaker: '<circle class="b" cx="100" cy="50" r="22"/><circle class="f" cx="100" cy="50" r="6"/>',
-}
-const KIND: Record<string, string> = {
-  skull: 'skull', head: 'head', jaw: 'jaw', tail: 'tail', spine: 'spine', ribs: 'ribs', claw: 'claw', claws: 'claw',
-  arm: 'limb', leg: 'limb', foreleg: 'limb', hindleg: 'limb', 'wing-left': 'wing', 'wing-right': 'wing', fins: 'fin',
-  flipper: 'fin', body: 'body', 'tusk-left': 'tusk', 'tusk-right': 'tusk', hip: 'hip', neck: 'neck', crest: 'crest',
-  squeaker: 'squeaker',
-}
-
 /** One part, ready to bury and draw: `creature` is its creature's id, and the rarity is its creature's. */
 export type Part = Fossil & { creature: string }
 
-const LEGACY_ART = new Map(Object.entries(MIGRATED).map(([old, part]) => [part, LEGACY.find(f => f.id === old)!.art]))
+const ART = new Map(CREATURES.map(c => [c.id, artOf(c.id)]))
 
 export const PARTS: readonly Part[] = CREATURES.flatMap(c =>
   c.parts.map(p => {
     const id = `${c.id}.${p.id}`
     const name = PART_NAMES[p.id]!
-    return { id, creature: c.id, size: p.size, rarity: c.rarity, en: `${c.en} ${name.en}`, es: `${name.es} de ${c.es}`, art: LEGACY_ART.get(id) ?? SHAPES[KIND[p.id]!]! }
+    return { id, creature: c.id, size: p.size, rarity: c.rarity, en: `${c.en} ${name.en}`, es: `${name.es} de ${c.es}`, art: ART.get(c.id)!.parts[p.id]! }
   }),
 )
 
 const r2 = (n: number): string => (Math.round(n * 100) / 100).toString()
 
 /**
- * A creature drawn whole for the trophy case and the dune: its parts' drawings in a grid inside the same 200 by 100
- * box, the strokes kept thick at the smaller scale. Its id is `trophy:<creature>`, never a part's or a 0.1.0 fossil's.
+ * A creature still being collected, drawn whole: its parts' drawings in a grid inside the same 200 by 100 box, the
+ * strokes kept thick at the smaller scale. Its id is `trophy:<creature>`, never a part's or a 0.1.0 fossil's.
  * Given `has`, a part it says is not owned is drawn faint (class `g`), so the collection shows what is missing.
  */
 export function wholeOf(c: Creature, has?: (partId: string) => boolean): Fossil {
@@ -232,30 +205,16 @@ export function wholeOf(c: Creature, has?: (partId: string) => boolean): Fossil 
       const inRow = row === rows - 1 ? ps.length - row * cols : cols
       const x = (200 - inRow * 200 * s) / 2 + (i % cols) * 200 * s
       const y = (100 - rows * 100 * s) / 2 + row * 100 * s
-      // The class sets a 5-unit stroke; at the grid's scale it is drawn 3 units wide, so the bones still read.
-      const bones = p.art.replaceAll('class="b"', `class="b" style="stroke-width:${r2(3 / s)}"`)
+      // The classes set 5- and 3-unit strokes; at the grid's scale they are drawn 3 and 2 units wide, so the bones still read.
+      const bones = p.art.replaceAll('class="b"', `class="b" style="stroke-width:${r2(3 / s)}"`).replaceAll('class="t"', `class="t" style="stroke-width:${r2(2 / s)}"`)
       return `<g${has && !has(p.id) ? ' class="g"' : ''} transform="translate(${r2(x)} ${r2(y)}) scale(${r2(s)})">${bones}</g>`
     })
     .join('')
   return { id: `trophy:${c.id}`, size: 'colossal', rarity: c.rarity, en: c.en, es: c.es.charAt(0).toUpperCase() + c.es.slice(1), art }
 }
 
-/**
- * A creature assembled, drawn as one skeleton in the 200 by 100 box.
- * The trilobite and the fish are their 0.1.0 drawings; a creature with none here is drawn by `wholeOf`.
- */
-const SKELETONS: Readonly<Record<string, string>> = {
-  trilobite: LEGACY.find(f => f.id === 'trilobite')!.art,
-  fish: LEGACY.find(f => f.id === 'fish')!.art,
-  raptor:
-    '<path class="b" d="M12 38q34-12 72 6q26 6 50-4q10-12 16-18"/>' +
-    '<path class="b" d="M146 12q16-10 38-2q6 4 0 9q-18 6-38 1z"/><circle class="b" cx="166" cy="13" r="3"/><path class="b" d="M150 22q16 8 32 2"/>' +
-    '<path class="b" d="M96 46q-3 12 2 20M106 47q-3 12 2 20M116 46q-3 11 2 18M126 44q-3 8 2 14"/>' +
-    '<circle class="b" cx="86" cy="46" r="6"/><path class="b" d="M86 52l-8 18l12 14l-8 12M90 84l10 12M136 42l6 12l8 0"/>',
-}
-
-/** A creature as the trophy case shows it once assembled: its skeleton where one is drawn, else `wholeOf`. */
-export const assembledOf = (c: Creature): Fossil => (SKELETONS[c.id] ? { ...wholeOf(c), art: SKELETONS[c.id]! } : wholeOf(c))
+/** A creature as the trophy case shows it once assembled: its skeleton as posed in `art.ts`, named as `wholeOf` names it. */
+export const assembledOf = (c: Creature): Fossil => ({ ...wholeOf(c), art: ART.get(c.id)!.whole })
 
 /** How many typed characters uncover a part of each size. */
 export const NEED: Record<Size, number> = { small: 200, medium: 500, large: 1200, colossal: 2500 }

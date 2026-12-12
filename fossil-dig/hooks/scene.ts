@@ -13,26 +13,58 @@ type Palette = (typeof PALETTE)['night'] | (typeof PALETTE)['moonlit']
 
 const css = (p: Palette): string =>
   `.sky{fill:${p.sky}}.far{fill:${p.far}}.mid{fill:${p.mid}}.near{fill:${p.near}}.pit{fill:${p.pit}}` +
-  `.b{fill:none;stroke:${p.bone};stroke-width:5;stroke-linecap:round;stroke-linejoin:round}.f{fill:${p.bone}}` +
+  `.b,.t{fill:none;stroke:${p.bone};stroke-width:5;stroke-linecap:round;stroke-linejoin:round}.t{stroke-width:3}.f{fill:${p.bone}}` +
   `.a{fill:${p.amber};opacity:.85}.grain{fill:${p.grain}}.spoil{fill:${p.grain};opacity:.35}.star,.moon,.glow{fill:${p.bone}}`
+
+/** The light's colors, for a drawing that is shaded: a bone lit toward the moon at the upper right, grain on its far side. */
+const lightCss = (p: Palette): string =>
+  `.vh{stop-color:${PALETTE.moonlit.bone}}.vm{stop-color:${PALETTE.night.bone}}.vs{stop-color:${p.grain}}` +
+  `.fl-sh{flood-color:${p.pit}}.fl-lit{flood-color:${PALETTE.moonlit.bone}}.lt{lighting-color:${PALETTE.moonlit.bone}}`
+
+/** A bone's volume as a gradient for each filled shape: brightest toward the moon, darkening to the far edge. */
+const VOLUME =
+  '<radialGradient id="fd-vol" cx=".5" cy=".45" r=".72" fx=".68" fy=".24">' +
+  '<stop class="vh" offset="0"/><stop class="vm" offset=".5"/><stop class="vs" offset="1"/></radialGradient>'
+
+/**
+ * The bone's surface on the dune, as filters on its one drawing: a soft shadow in the pit's color; the moonlit edge;
+ * and relief, its height the drawing's own edge softened plus fine noise for a pitted, porous bone, lit by the moon
+ * from the upper right with a diffuse light that shades it and a specular one for its highlights.
+ */
+const SHADE =
+  '<filter id="fd-shade" x="-10%" y="-15%" width="120%" height="130%">' +
+  '<feFlood class="fl-sh"/><feComposite in2="SourceAlpha" operator="in"/><feGaussianBlur stdDeviation="2.4"/></filter>'
+const SURFACE =
+  SHADE +
+  '<filter id="fd-moon"><feFlood class="fl-lit"/><feComposite in2="SourceAlpha" operator="in"/></filter>' +
+  '<filter id="fd-relief" x="-3%" y="-6%" width="106%" height="112%" color-interpolation-filters="sRGB">' +
+  '<feGaussianBlur in="SourceAlpha" stdDeviation="1.3" result="edge"/>' +
+  '<feTurbulence type="fractalNoise" baseFrequency=".5" numOctaves="2" seed="7" result="noise"/>' +
+  // The edge rises to .86 at most, so the noise still pits the bone's middle instead of clipping at full height.
+  '<feComposite in="noise" in2="edge" operator="arithmetic" k2=".13" k3=".86" result="height"/>' +
+  '<feDiffuseLighting in="height" class="lt" surfaceScale="3" diffuseConstant="1.12" result="shade"><feDistantLight azimuth="-45" elevation="55"/></feDiffuseLighting>' +
+  '<feSpecularLighting in="height" class="lt" surfaceScale="3" specularConstant=".6" specularExponent="20" result="shine"><feDistantLight azimuth="-45" elevation="35"/></feSpecularLighting>' +
+  '<feComposite in="SourceGraphic" in2="shade" operator="arithmetic" k1="1.04" result="body"/>' +
+  '<feComposite in="shine" in2="SourceAlpha" operator="in" result="gloss"/>' +
+  '<feComposite in="gloss" in2="body" operator="arithmetic" k2=".55" k3="1"/></filter>'
 
 /** The scene's own classes: the sky's gradients, the sand's lines and the moon's light, each from a palette color. */
 const sceneCss = (p: Palette): string =>
+  lightCss(p) +
   `.zen{stop-color:${p.pit}}.hor{stop-color:${p.far}}.lum{stop-color:${p.bone}}` +
   `.rip{fill:none;stroke:${p.grain};stroke-width:2;stroke-linecap:round}.crest{fill:none;stroke:${p.grain};stroke-width:3}` +
   `.dot{fill:${p.grain}}.crater{fill:${p.grain}}.cap{fill:${p.grain}}.clump{fill:${p.amber}}` +
   `.st{fill:none;stroke-linecap:round}.s1{stroke:${p.grain}}.s2{stroke:${p.amber}}.s3{stroke:${p.pit}}` +
-  `.tool{fill:none;stroke:${p.grain};stroke-width:5;stroke-linecap:round}.blade{fill:${p.grain}}` +
-  `.sh .b{stroke:${p.pit}}.sh .f,.sh .a{fill:${p.pit}}`
+  `.tool{fill:none;stroke:${p.grain};stroke-width:5;stroke-linecap:round}.blade{fill:${p.grain}}`
 
 const STYLE =
   `<style>${css(PALETTE.night)}${sceneCss(PALETTE.night)}` +
   `.star{opacity:.45}.star.hi{opacity:.75}.moon{opacity:.6}.glow{opacity:.1}.zen{stop-opacity:.8}.hor{stop-opacity:.7}` +
   `.band{opacity:1}.rip{opacity:.18}.crest{opacity:.14}.dot{opacity:.22}.crater{opacity:.35}.sh{opacity:.55}` +
-  `.lit .b{stroke:${PALETTE.moonlit.bone};stroke-width:1.6}.lit .f,.lit .a{fill:none}.lit{opacity:.9}` +
+  `.lit{opacity:.9}.f{fill:url(#fd-vol)}` +
   `.spoil{opacity:.5}.cap{opacity:.25}.clump{opacity:.3}.tool{opacity:.7}.blade{opacity:.6}` +
   `@media (prefers-color-scheme: light){${css(PALETTE.moonlit)}${sceneCss(PALETTE.moonlit)}` +
-  `.star,.star.hi,.band,.lit{opacity:0}.moon{opacity:.75}.glow{opacity:.3}.zen{stop-opacity:.22}.hor{stop-opacity:.35}` +
+  `.star,.star.hi,.band,.lit{opacity:0}.f{fill:url(#fd-vol)}.moon{opacity:.75}.glow{opacity:.3}.zen{stop-opacity:.22}.hor{stop-opacity:.35}` +
   `.rip{opacity:.3}.crest{opacity:.22}.dot{opacity:.28}.crater{opacity:.3}.sh{opacity:.3}.cap{opacity:.35}.clump{opacity:.4}}</style>`
 
 const r1 = (n: number): string => (Math.round(n * 10) / 10).toString()
@@ -154,6 +186,8 @@ export function sceneSvg(fossil: Fossil, share: number, found: boolean): string 
   const at = (dx: number, dy: number): string => `translate(${r1(cx - w / 2 + dx)} ${r1(top + dy)}) scale(${r1(s)})`
   const mound = `M0 1000V${r1(top + 10)}Q${r1(cx)} ${r1(top - 30)} ${r1(x1 + 120)} ${r1(top + 40)}Q${r1(x1 + 260)} ${r1(top + 90)} ${r1(x1 + 320)} 1000Z`
   const dig =
+    // The drawing is written once and used three times; its lighting lives here, ahead of the dig it is measured by.
+    `<defs><g id="fd-art">${fossil.art}</g>${VOLUME}${SURFACE}</defs>` +
     `<path class="near" d="${mound}"/><path fill="url(#fd-sand)" d="${mound}"/>` +
     '<g id="fd-dig">' +
     `<clipPath id="fd-pit"><ellipse cx="${cx}" cy="${r1(cy + 6)}" rx="${r1(rx)}" ry="${r1(ry)}"/></clipPath>` +
@@ -163,10 +197,11 @@ export function sceneSvg(fossil: Fossil, share: number, found: boolean): string 
         `<g clip-path="url(#fd-pit)">${strata}</g>`
       : '') +
     (found ? `<ellipse class="glow" cx="${cx}" cy="${cy}" rx="${r1(w / 2 + 28)}" ry="${r1(h / 2 + 26)}"/>` : '') +
-    // The moon stands to the upper right: the bone's shadow falls down and left, its moonward edge catches the light.
-    `<g class="sh" transform="${at(-5, 6)}">${fossil.art}</g>` +
-    `<g transform="${at(0, 0)}">${fossil.art}</g>` +
-    `<g class="lit" transform="${at(1.2, -1.6)}">${fossil.art}</g>` +
+    // The moon stands to the upper right: the bone's soft shadow falls down and left, a moonlit silhouette just under
+    // the bone shows only along its moonward edges, and the bone itself is lit in relief.
+    `<g class="sh" transform="${at(-5, 6)}"><use href="#fd-art" filter="url(#fd-shade)"/></g>` +
+    `<g class="lit" transform="${at(1.2, -1.6)}"><use href="#fd-art" filter="url(#fd-moon)"/></g>` +
+    `<g transform="${at(0, 0)}"><use href="#fd-art" filter="url(#fd-relief)"/></g>` +
     `<path class="near" d="M${r1(x0)} ${r1(sand)}Q${r1(x0 + (x1 - x0) / 4)} ${r1(sand - 8)} ${r1((x0 + x1) / 2)} ${r1(sand)}T${r1(x1)} ${r1(sand)}V1000H${r1(x0)}Z"/>` +
     grains +
     marks +
@@ -182,14 +217,23 @@ export function sceneSvg(fossil: Fossil, share: number, found: boolean): string 
   )
 }
 
-/** A fossil on a small patch of night sand, for the collection: it reads the same in the app's light and dark modes. */
-export function artSvg(fossil: Fossil): string {
+/**
+ * A fossil on a small patch of night sand, for the collection: it reads the same in the app's light and dark modes. A
+ * `chip` is drawn flat, since shading turns to mud at a few pixels; a card gives the bone its volume and a shadow, with
+ * no filter, since the pane draws many at once.
+ */
+export function artSvg(fossil: Fossil, chip = false): string {
   const p = PALETTE.night
   return (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 120">' +
     // `.g` is a part not found yet, drawn faint inside a creature drawn whole.
-    `<style>${css(p)}.g{opacity:.16}</style>` +
-    `<rect class="near" width="220" height="120" rx="16"/><g transform="translate(10 10)">${fossil.art}</g></svg>`
+    `<style>${css(p)}.g{opacity:.16}` +
+    (chip
+      ? `</style><rect class="near" width="220" height="120" rx="16"/><g transform="translate(10 10)">${fossil.art}</g>`
+      : `${lightCss(p)}.f{fill:url(#fd-vol)}.sh{opacity:.5}</style>` +
+        `<defs><g id="fd-art">${fossil.art}</g>${VOLUME}${SHADE}</defs><rect class="near" width="220" height="120" rx="16"/>` +
+        '<g class="sh" transform="translate(7 13)"><use href="#fd-art" filter="url(#fd-shade)"/></g><use href="#fd-art" transform="translate(10 10)"/>') +
+    '</svg>'
   )
 }
 

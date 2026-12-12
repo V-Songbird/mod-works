@@ -100,7 +100,7 @@ export async function drawPane($: EngineInterface, e: { surface: string | null; 
   const state = (c: Creature) => (c.id === digId ? pill(S.digPill, 'suggestion') : isReady(c) && sel?.id !== c.id ? assembleButton(c) : null)
   const marks = (c: Creature) => partsOf(c.id).map(x => (counts[x.id] ? '■' : '□')).join('')
   const partSvg = (x: Part, width: number, height: number) =>
-    counts[x.id] ? <ui.Svg key={x.id} source={artSvg(x)} alt={S.name(x)} width={width} height={height} /> : <ui.Svg key={x.id} source={slotSvg()} alt={S.missingAlt(S.partName(x))} width={width} height={height} />
+    counts[x.id] ? <ui.Svg key={x.id} source={artSvg(x, true)} alt={S.name(x)} width={width} height={height} /> : <ui.Svg key={x.id} source={slotSvg()} alt={S.missingAlt(S.partName(x))} width={width} height={height} />
 
   const tile = (c: Creature) => {
     const ps = partsOf(c.id)
