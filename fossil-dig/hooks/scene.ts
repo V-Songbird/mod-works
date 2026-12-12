@@ -139,14 +139,15 @@ const GROUND =
 /**
  * The whole scene: the dune, and the fossil at the foot of the left side, uncovered by `share` (0 to 1). A `found`
  * fossil lies whole on the sand with a faint glow. The dig sits in its own frame pinned to the lower left, away from the
- * conversation's column and the prompt box: everything of the dig after `<g id="fd-dig">` stays left of x 410.
+ * conversation's column and the prompt box: everything of the dig after `<g id="fd-dig">` stays left of x 330.
  */
 export function sceneSvg(fossil: Fossil, share: number, found: boolean): string {
-  // The largest drawing is held to the colossal scale, so the widest dig still clears the column in a window 1600 wide.
-  const s = Math.min(SCALE[fossil.size] * 1.15, 1.65)
+  // The largest drawing is held to the colossal scale, so the widest dig still clears the column and its veil, about
+  // 900 wide with the fade, in a window 1600 wide.
+  const s = Math.min(SCALE[fossil.size] * 1.15, 1.65) * 0.8
   const w = 200 * s
   const h = 100 * s
-  const cx = 210
+  const cx = 165
   const cy = 740
   const top = cy - h / 2
   const bottom = cy + h / 2
