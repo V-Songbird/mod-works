@@ -27,7 +27,7 @@
     {
       "name": "fossil-dig",
       "source": "./fossil-dig",
-      "description": "A night dune behind the conversation in the desktop app: what you type uncovers a buried fossil, and /fosiles opens your collection."
+      "description": "A night dune behind the conversation in the desktop app: what you type uncovers a buried fossil, and /fossils opens your collection."
     }
   ]
 }
