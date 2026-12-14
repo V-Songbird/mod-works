@@ -15,8 +15,15 @@ export const STEPS = 40
 /** A part is uncovered in this many layers; finished layers stay when the sand comes back. */
 export const LAYERS = 10
 
-/** How many characters one edit in the prompt box digs: what was typed or pasted in, capped. */
-export const charsOf = (inputText: string): number => Math.min([...inputText].length, MAX_PER_EDIT)
+/** How many characters one edit in the prompt box digs: what was typed or pasted in, capped in O(MAX_PER_EDIT) time. */
+export function charsOf(inputText: string): number {
+  if (!inputText) return 0
+  let n = 0
+  for (const _ of inputText) {
+    if (++n >= MAX_PER_EDIT) return MAX_PER_EDIT
+  }
+  return n
+}
 
 /** A new dig with nothing uncovered yet. */
 export const freshDig = (fossil: Fossil, now: number): Dig => ({ fossil: fossil.id, uncovered: 0, lastTypedAt: now })
@@ -172,6 +179,7 @@ export const needOf = (d: Dig): number => (partOf(d.fossil) ? NEED[partOf(d.foss
  * keeps the old rule down to 0.
  */
 export function uncoveredAt(d: Dig, now: number): number {
+  if (!Number.isFinite(now)) return d.uncovered
   const need = needOf(d)
   const idle = Math.max(0, now - d.lastTypedAt - GRACE_MS)
   const layer = need / LAYERS
@@ -180,10 +188,16 @@ export function uncoveredAt(d: Dig, now: number): number {
 }
 
 /** The uncovered share at `now` with `pending` characters not yet stored, 0 to 1. */
-export const shareAt = (d: Dig, pending: number, now: number): number => Math.min(1, (uncoveredAt(d, now) + pending) / needOf(d))
+export const shareAt = (d: Dig, pending: number, now: number): number => {
+  const p = Number.isFinite(pending) && pending > 0 ? pending : 0
+  return Math.min(1, Math.max(0, (uncoveredAt(d, now) + p) / needOf(d)))
+}
 
 /** The step of the backdrop for a share, 0 to STEPS. */
-export const stepOf = (share: number): number => Math.floor(share * STEPS)
+export const stepOf = (share: number): number => {
+  const clamped = Number.isFinite(share) ? Math.min(1, Math.max(0, share)) : 0
+  return Math.floor(clamped * STEPS)
+}
 
 /**
  * The dig after `chars` more typed characters at `now`. When they uncover the whole fossil it is `found`, and `roll`,
@@ -191,7 +205,7 @@ export const stepOf = (share: number): number => Math.floor(share * STEPS)
  */
 export function dig(d: Dig, chars: number, now: number, roll: (found: Fossil) => Fossil): { dig: Dig; found?: Fossil } {
   // With nothing typed the stored dig stands: the burial is always worked out from its own lastTypedAt.
-  if (chars <= 0) return { dig: d }
+  if (!Number.isFinite(chars) || chars <= 0) return { dig: d }
   const total = uncoveredAt(d, now) + chars
   if (total < needOf(d)) return { dig: { fossil: d.fossil, uncovered: total, lastTypedAt: now } }
   const found = buriedOf(d.fossil)!
@@ -488,4 +502,23 @@ export function strikeTile(grid: DigGrid, col: number, row: number, tool: ToolId
   }
   const found = isGridComplete(nextGrid) ? buriedOf(nextGrid.fossil) : undefined
   return { grid: nextGrid, changed, cleared, strokesSpent: 1, bonusCoins, found }
+}
+
+/** Deterministic cache key covering every visual input consumed by `sceneSvg`. */
+export function backdropCacheKey(
+  fossilId: string,
+  step: number,
+  found: boolean,
+  state?: {
+    site?: SiteId
+    grid?: Pick<DigGrid, 'site' | 'fossil' | 'tiles'>
+    pedestals?: readonly (string | null)[]
+    floors?: number
+    tool?: ToolId
+  },
+): string {
+  const safeStep = Number.isFinite(step) ? Math.floor(step) : 0
+  const gridPart = state?.grid && !found ? `${state.grid.site}:${state.grid.fossil}:${state.grid.tiles.join('')}` : ''
+  const pedPart = state?.pedestals ? state.pedestals.map(p => p ?? '').join(',') : ''
+  return `${fossilId}|${found ? 'F' : safeStep}|${state?.site ?? ''}|${state?.floors ?? 1}|${state?.tool ?? ''}|${pedPart}|${gridPart}`
 }

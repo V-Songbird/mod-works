@@ -11,12 +11,15 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Collection, Condition, Dig, Parts, Rarity, Size, Trophies, View } from '../types'
+import type { Collection, Condition, Dig, DigGrid, EconomyState, Parts, Rarity, SiteId, Size, ToolId, Trophies, View } from '../types'
 import { assembledOf, buriedOf, CREATURES, FIRST_PART, partNameOf, partOf, PARTS } from './catalog'
 import type { Biome, Creature, Fossil, Part } from './catalog'
-import { assemble, biomeOf, charsOf, collect, collectionOf, collectPart, countsOf, dig, digOf, findOf, freshDig, isSetDone, legacyDigOf, partsOf, rollPart, sessionsOf, shareAt, shelfOf, STEPS, stepOf, trophiesOf, withFind, withSession } from './dig'
+import { assemble, backdropCacheKey, biomeOf, charsOf, collect, collectionOf, collectPart, countsOf, createDigGrid, dig, digGridOf, digOf, findOf, freshDig, isSetDone, legacyDigOf, partsOf, rollPart, sessionsOf, shareAt, shelfOf, STEPS, stepOf, trophiesOf, withFind, withSession } from './dig'
+import { collectMuseumIncome, earnStrokes, economyOf, excavateTile, freshEconomy, migrateFromLegacy, mountCreature, selectTool, startSiteExpedition, unlockFloor, unlockSite, unmountPedestal, upgradeTool } from './economy'
+import type { ExcavateResult, MountResult, StartExpeditionResult, UnlockFloorResult, UnlockSiteResult, UnmountResult, UpgradeToolResult } from './economy'
 import { drawPane } from './pane'
 import { sceneSvg } from './scene'
+import type { BackdropState } from './scene'
 import { variantOf } from './variants'
 
 const PLUGIN = 'fossil-dig'
@@ -34,10 +37,13 @@ const FOUND_MS = 8000
 const TRIES = 4
 
 const EMPTY_VIEW: View = { dig: { fossil: FIRST_PART, uncovered: 0, lastTypedAt: 0 }, parts: {}, shelf: {} }
+const EMPTY_ECONOMY: EconomyState = freshEconomy(0)
+const EMPTY_EXPEDITION: DigGrid = createDigGrid('sea', partOf(FIRST_PART)!, 1, 0)
 
 const lang = atom({ plugin: 'fossil-dig', key: 'lang' } as const, 'en' as string)
 const isTerminal = atom({ plugin: 'fossil-dig', key: 'isTerminal' } as const, false)
 const isOn = atom({ plugin: 'fossil-dig', key: 'isOn' } as const, true)
+const isOpen = atom({ plugin: 'fossil-dig', key: 'isOpen' } as const, false)
 const pending = atom({ plugin: 'fossil-dig', key: 'pending' } as const, 0)
 const view = atom({ plugin: 'fossil-dig', key: 'view' } as const, EMPTY_VIEW, { shape: 'view-2' })
 const step = atom({ plugin: 'fossil-dig', key: 'step' } as const, -1)
@@ -47,6 +53,8 @@ const assembled = atom({ plugin: 'fossil-dig', key: 'assembled' } as const, '')
 const finds = atom({ plugin: 'fossil-dig', key: 'finds' } as const, 0)
 const session = atom({ plugin: 'fossil-dig', key: 'session' } as const, '')
 const sessionFind = atom({ plugin: 'fossil-dig', key: 'sessionFind' } as const, '')
+const economy = atom({ plugin: 'fossil-dig', key: 'economy' } as const, EMPTY_ECONOMY, { shape: 'economy-1' })
+const expedition = atom({ plugin: 'fossil-dig', key: 'expedition' } as const, EMPTY_EXPEDITION, { shape: 'expedition-1' })
 
 /** What the mod says, by language. English is the complete base. */
 export const EN = {
@@ -85,6 +93,9 @@ export const EN = {
   toast: (name: string, rarity: string) => `You uncovered a fossil: ${name} (${rarity}).`,
   opened: 'Your fossil collection is open.',
   notPlaced: 'Your fossil collection is ready, but this window has no room for a pane.',
+  openFailed: (reason: string) => `Couldn’t open your fossil collection (${reason}).`,
+  paneError: 'Couldn’t load your fossil collection. Refresh to try again.',
+  retry: 'Refresh',
   on: 'The dune is back behind the conversation.',
   off: 'The dune is hidden and the app’s own look is back. Your dig goes on.',
   notDrawn: (reason: string) => `Saved. This window does not draw the backdrop: ${reason}`,
@@ -146,6 +157,9 @@ export const ES: typeof EN = {
   toast: (name, rarity) => `Descubriste un fósil: ${name} (${rarity}).`,
   opened: 'Tu colección de fósiles está abierta.',
   notPlaced: 'Tu colección de fósiles está lista, pero esta ventana no tiene lugar para un panel.',
+  openFailed: reason => `No se pudo abrir tu colección de fósiles (${reason}).`,
+  paneError: 'No se pudo cargar tu colección de fósiles. Actualiza para intentarlo de nuevo.',
+  retry: 'Actualizar',
   on: 'La duna volvió detrás de la conversación.',
   off: 'La duna está oculta y vuelve el aspecto propio de la app. Tu excavación sigue.',
   notDrawn: reason => `Guardado. Esta ventana no dibuja el fondo: ${reason}`,
@@ -262,21 +276,135 @@ async function sessionIdOf($: EngineInterface): Promise<string> {
   return next
 }
 
+/** FIFO promise queue that serializes state and store mutations; a rejection never poisons subsequent tasks. */
+export function createSerialQueue() {
+  let tail: Promise<void> = Promise.resolve()
+  const run = <T,>(fn: () => Promise<T>): Promise<T> => {
+    const next = tail.then(fn, fn)
+    tail = next.then(
+      () => undefined,
+      () => undefined,
+    )
+    return next
+  }
+  return { run, idle: (): Promise<void> => tail }
+}
+
+/** Bounded per-instance backdrop SVG cache keyed by `backdropCacheKey`. */
+export function createBackdropCache(
+  render: (fossil: Fossil, share: number, found: boolean, state?: BackdropState) => string = sceneSvg,
+  maxEntries = 8,
+) {
+  const limit = Math.max(1, Math.floor(maxEntries))
+  const entries = new Map<string, string>()
+  return {
+    get(fossil: Fossil, atStep: number, isFound: boolean, state?: BackdropState): string {
+      const key = backdropCacheKey(fossil.id, atStep, isFound, state)
+      const hit = entries.get(key)
+      if (hit !== undefined) return hit
+      const svg = render(fossil, isFound ? 1 : atStep / STEPS, isFound, state)
+      if (entries.size >= limit) {
+        const oldest = entries.keys().next().value
+        if (oldest !== undefined) entries.delete(oldest)
+      }
+      entries.set(key, svg)
+      return svg
+    },
+    clear(): void {
+      entries.clear()
+    },
+    size(): number {
+      return entries.size
+    },
+  }
+}
+
+/** Per-registration mutable runtime state (never stored at module scope so tests and reloads stay isolated). */
+export type ModRuntime = {
+  queue: ReturnType<typeof createSerialQueue>
+  backdrop: ReturnType<typeof createBackdropCache>
+  bufferedChars: number
+  sessionEpoch: number
+  isFlushScheduled: boolean
+}
+
+export function createModRuntime(
+  renderBackdrop: (fossil: Fossil, share: number, found: boolean, state?: BackdropState) => string = sceneSvg,
+): ModRuntime {
+  return {
+    queue: createSerialQueue(),
+    backdrop: createBackdropCache(renderBackdrop),
+    bufferedChars: 0,
+    sessionEpoch: 0,
+    isFlushScheduled: false,
+  }
+}
+
+/** Reads the store and hydrates `economy` and `expedition` via pure migration when absent. */
+async function readBundle($: EngineInterface, now: number): Promise<{
+  parts: Parts
+  collection: Collection
+  trophies: Trophies
+  dig2: Dig | undefined
+  legacyDig: Dig | undefined
+  economy: EconomyState
+  expedition: DigGrid
+}> {
+  const [rawParts, rawCollection, rawTrophies, rawDig2, rawLegacy, rawEcon, rawExp] = await Promise.all([
+    $.store.get('parts'),
+    $.store.get('collection'),
+    $.store.get('trophies'),
+    $.store.get(DIG),
+    $.store.get('dig'),
+    $.store.get('economy'),
+    $.store.get('expedition'),
+  ])
+  const parts = partsOf(rawParts)
+  const collection = collectionOf(rawCollection)
+  const t = trophiesOf(rawTrophies)
+  const dig2 = digOf(rawDig2)
+  const legacyDig = legacyDigOf(rawLegacy)
+  const storedEcon = economyOf(rawEcon)
+  const storedExp = digGridOf(rawExp)
+  const migrated =
+    !storedEcon || !storedExp
+      ? migrateFromLegacy({ parts, collection, trophies: t, dig2, legacyDig, now })
+      : undefined
+  return {
+    parts,
+    collection,
+    trophies: t,
+    dig2,
+    legacyDig,
+    economy: storedEcon ?? migrated!.economy,
+    expedition: storedExp ?? migrated!.expedition,
+  }
+}
+
 /**
  * Reads the dig and the collection from the store. With no `dig-2` yet, it adopts the 0.1.0 dig, or buries a first
  * part, inside the versioned write, so a `dig-2` another window wrote meanwhile wins.
  */
-async function load($: EngineInterface): Promise<View> {
+async function loadUnlocked($: EngineInterface): Promise<View> {
   const now = await $.clock.now()
   const collection = collectionOf(await $.store.get('collection'))
   const parts = partsOf(await $.store.get('parts'))
   let d = digOf(await $.store.get(DIG))
+  let legacy: Dig | undefined
   if (!d) {
-    const legacy = legacyDigOf(await $.store.get('dig'))
+    legacy = legacyDigOf(await $.store.get('dig'))
     d = await change($, DIG, v => digOf(v) ?? legacy ?? firstDig(now, parts, collection), x => x)
   }
   const t = trophiesOf(await $.store.get('trophies'))
   await update($, trophies, () => t)
+  const storedEcon = economyOf(await $.store.get('economy'))
+  const storedExp = digGridOf(await $.store.get('expedition'))
+  const migrated =
+    !storedEcon || !storedExp
+      ? migrateFromLegacy({ parts, collection, trophies: t, dig2: d, legacyDig: legacy, now })
+      : undefined
+  await update($, economy, () => storedEcon ?? migrated!.economy)
+  await update($, expedition, () => storedExp ?? migrated!.expedition)
   // A find this session made stands even when writing it to `sessions` failed.
   const had = findOf(sessionsOf(await $.store.get('sessions')), await sessionIdOf($))
   await update($, sessionFind, was => had ?? was)
@@ -284,134 +412,42 @@ async function load($: EngineInterface): Promise<View> {
   return await update($, view, () => v)
 }
 
-/**
- * Assembles a creature into the trophy case, judged on the parts the store holds now. Written with a versioned write,
- * so two windows pressing at once make one trophy, and only the press that made it shows the moment.
- */
-async function assembleCreature($: EngineInterface, id: string): Promise<void> {
-  const now = await $.clock.now()
-  const counts = countsOf(partsOf(await $.store.get('parts')), collectionOf(await $.store.get('collection')))
-  let isMade = false
-  const t = await change($, 'trophies', trophiesOf, was => {
-    const next = assemble(was, counts, id, now)
-    isMade = next !== was
-    return next
-  })
-  await update($, trophies, () => t)
-  const c = CREATURES.find(x => x.id === id)
-  const set = biomeOf(id)
-  if (isMade && c) await showAssembled($, c, set && isSetDone(t, set) ? set : undefined)
-  else $.ui.invalidate('ui.render')
-}
-
-/** A creature just assembled: a toast (that also says so when it completed its biome's set), and the whole creature on the sand for a few seconds. */
-async function showAssembled($: EngineInterface, c: Creature, completed?: Biome): Promise<void> {
-  const S = await stringsOf($)
-  $.ui.toast(completed ? `${S.assembledToast(S.creature(c))} ${S.setToast(S.biome(completed))}` : S.assembledToast(S.creature(c)))
-  await moment($, '', c.id)
-}
-
-/** Redraws the backdrop and the terminal's line when the uncovered share has moved a step. */
-async function redraw($: EngineInterface, force = false): Promise<void> {
-  const [v, p, s] = await Promise.all([read($, view), read($, pending), read($, step)])
-  const now = await $.clock.now()
-  const next = stepOf(shareAt(v.dig, p, now))
-  if (!force && next === s) return
-  await update($, step, () => next)
-  $.ui.invalidate('ui.render')
-  await showStatus($)
-}
-
 /** The terminal's whole view of the dig; on Desktop the dune says it. */
-async function showStatus($: EngineInterface): Promise<void> {
+async function showStatusUnlocked($: EngineInterface): Promise<void> {
   if (!(await read($, isTerminal))) return
   const S = await stringsOf($)
   const [v, p, mine] = await Promise.all([read($, view), read($, pending), read($, sessionFind)])
   const had = mine ? buriedOf(mine) : undefined
   if (had) return $.ui.status(S.statusDone(S.name(had), Object.keys(v.parts).length, PARTS.length))
-  const f = buriedOf(v.dig.fossil)!
-  const pct = Math.floor(shareAt(v.dig, p, await $.clock.now()) * 100)
+  const f = buriedOf(v.dig.fossil) ?? partOf(FIRST_PART)!
+  const digSafe = buriedOf(v.dig.fossil) ? v.dig : freshDig(f, 0)
+  const pct = Math.floor(shareAt(digSafe, p, await $.clock.now()) * 100)
   $.ui.status(S.status(S.size[f.size], pct, Object.keys(v.parts).length, PARTS.length))
 }
 
-/** Characters typed in this session: kept until the next tick adds them to the stored dig. */
-async function typed($: EngineInterface, n: number): Promise<void> {
-  // A session that has had its find digs no more.
-  if (await read($, sessionFind)) return
-  await update($, pending, p => p + n)
-  await redraw($)
-}
-
-/** True while a flush runs: a tick that comes during a slow store write must not add the same characters twice. */
-let isFlushing = false
-/** Bumped on `/clear` so an in-flight flush from before the clear cannot re-lock the new conversation. */
-let sessionEpoch = 0
-
-/** Adds this session's typed characters to the stored dig; what they uncover joins the collection. */
-async function flush($: EngineInterface): Promise<void> {
-  if (isFlushing) return
-  isFlushing = true
-  try {
-    await flushOnce($)
-  } finally {
-    isFlushing = false
-  }
-}
-
-async function flushOnce($: EngineInterface): Promise<void> {
-  const epoch = sessionEpoch
-  const chars = await read($, pending)
-  if (chars <= 0) return
-  if (await read($, sessionFind)) return void (await update($, pending, () => 0))
+/** Redraws the backdrop and the terminal's line when the uncovered share has moved a step. */
+async function redrawUnlocked($: EngineInterface, force = false): Promise<void> {
+  const [v, p, s] = await Promise.all([read($, view), read($, pending), read($, step)])
   const now = await $.clock.now()
-  const id = await sessionIdOf($)
-  const collection = collectionOf(await $.store.get('collection'))
-  const parts = partsOf(await $.store.get('parts'))
-  let uncovered: Fossil | undefined
-  const d = await change($, DIG, v => digOf(v) ?? firstDig(now, parts, collection), was => {
-    const r = dig(was, chars, now, rollAt(now, parts, collection))
-    uncovered = r.found
-    return r.dig
-  })
-  await update($, pending, p => Math.max(0, p - chars))
-  let p = parts
-  let c = collection
-  if (uncovered) {
-    const f = uncovered
-    // Persist the find before locking this session: a failure here must not lock the session out without crediting it.
-    // A part goes to `parts`; a 0.1.0 fossil to the 0.1.0 collection, as 0.1.0 writes it.
-    if (partOf(f.id)) p = await change($, 'parts', partsOf, was => collectPart(was, f.id, now))
-    else c = await change($, 'collection', collectionOf, was => collect(was, f, now))
-    if (epoch === sessionEpoch) await update($, sessionFind, () => f.id)
-    if (id) await change($, 'sessions', sessionsOf, was => withSession(was, id, f.id)).catch(log($))
-  }
-  const v = viewOf(d, p, c)
-  await update($, view, () => v)
-  if (uncovered && epoch === sessionEpoch) await show($, uncovered, countsOf(p, c)[uncovered.id])
-  await redraw($, Boolean(uncovered))
-}
-
-/**
- * A part just uncovered: a toast that names the copy's condition and morph, and the part lying whole on the sand for a
- * few seconds. `copy` is the part's count with this find in it, which says which copy this is.
- */
-async function show($: EngineInterface, f: Fossil, copy?: { count: number; firstFoundAt: number }): Promise<void> {
-  const S = await stringsOf($)
-  const v = copy && partOf(f.id) ? variantOf(f.id, copy.count, copy.firstFoundAt) : undefined
-  $.ui.toast(v ? S.toastPart(S.name(f), S.rarity[f.rarity], S.condition[v.condition], v.isMorph ? S.morph : '') : S.toast(S.name(f), S.rarity[f.rarity]))
-  await moment($, f.id, '')
+  const f = buriedOf(v.dig.fossil) ?? partOf(FIRST_PART)!
+  const digSafe = buriedOf(v.dig.fossil) ? v.dig : freshDig(f, 0)
+  const next = stepOf(shareAt(digSafe, p, now))
+  if (!force && next === s) return
+  await update($, step, () => next)
+  $.ui.invalidate('ui.render')
+  await showStatusUnlocked($)
 }
 
 /** Shows a find or an assembled creature on the dune for FOUND_MS; a newer moment replaces it and outlives its timer. */
-async function moment($: EngineInterface, fossil: string, creature: string): Promise<void> {
+async function momentUnlocked($: EngineInterface, rt: ModRuntime, fossil: string, creature: string): Promise<void> {
   const id = await update($, finds, n => n + 1)
   await update($, found, () => fossil)
   await update($, assembled, () => creature)
   $.ui.invalidate('ui.render')
   $.clock.after(FOUND_MS, () => {
-    read($, finds)
-      .then(async n => {
-        if (n !== id) return
+    rt.queue
+      .run(async () => {
+        if ((await read($, finds)) !== id) return
         await update($, found, () => '')
         await update($, assembled, () => '')
         $.ui.invalidate('ui.render')
@@ -420,51 +456,391 @@ async function moment($: EngineInterface, fossil: string, creature: string): Pro
   })
 }
 
+/**
+ * A part just uncovered: a toast that names the copy's condition and morph, and the part lying whole on the sand for a
+ * few seconds. `copy` is the part's count with this find in it, which says which copy this is.
+ */
+async function showUnlocked($: EngineInterface, rt: ModRuntime, f: Fossil, copy?: { count: number; firstFoundAt: number }): Promise<void> {
+  const S = await stringsOf($)
+  const v = copy && partOf(f.id) ? variantOf(f.id, copy.count, copy.firstFoundAt) : undefined
+  $.ui.toast(
+    v
+      ? S.toastPart(S.name(f), S.rarity[f.rarity], S.condition[v.condition], v.isMorph ? S.morph : '')
+      : S.toast(S.name(f), S.rarity[f.rarity]),
+  )
+  await momentUnlocked($, rt, f.id, '')
+}
+
+/** A creature just assembled: a toast (that also says so when it completed its biome's set), and the whole creature on the sand for a few seconds. */
+async function showAssembledUnlocked($: EngineInterface, rt: ModRuntime, c: Creature, completed?: Biome): Promise<void> {
+  const S = await stringsOf($)
+  $.ui.toast(completed ? `${S.assembledToast(S.creature(c))} ${S.setToast(S.biome(completed))}` : S.assembledToast(S.creature(c)))
+  await momentUnlocked($, rt, '', c.id)
+}
+
+async function flushOnceUnlocked($: EngineInterface, rt: ModRuntime): Promise<void> {
+  const epoch = rt.sessionEpoch
+  const priorPending = await read($, pending)
+  const delta = rt.bufferedChars
+  rt.bufferedChars = 0
+  const chars = delta + priorPending
+  if (chars <= 0) return
+  if (priorPending > 0) await update($, pending, () => 0)
+  const now = await $.clock.now()
+  const hadSessionFind = Boolean(await read($, sessionFind))
+  const id = await sessionIdOf($)
+  const collection = collectionOf(await $.store.get('collection'))
+  const parts = partsOf(await $.store.get('parts'))
+  let uncovered: Fossil | undefined
+  let p = parts
+  let c = collection
+  if (!hadSessionFind) {
+    const d = await change($, DIG, v => digOf(v) ?? firstDig(now, parts, collection), was => {
+      const r = dig(was, chars, now, rollAt(now, parts, collection))
+      uncovered = r.found
+      return r.dig
+    })
+    if (uncovered) {
+      const f = uncovered
+      // Persist the find before locking this session: a failure here must not lock the session out without crediting it.
+      // A part goes to `parts`; a 0.1.0 fossil to the 0.1.0 collection, as 0.1.0 writes it.
+      if (partOf(f.id)) p = await change($, 'parts', partsOf, was => collectPart(was, f.id, now))
+      else c = await change($, 'collection', collectionOf, was => collect(was, f, now))
+      if (epoch === rt.sessionEpoch) await update($, sessionFind, () => f.id)
+      if (id) await change($, 'sessions', sessionsOf, was => withSession(was, id, f.id)).catch(log($))
+    }
+    const v = viewOf(d, p, c)
+    await update($, view, () => v)
+  }
+  const curEcon = await read($, economy)
+  const earned = earnStrokes(curEcon, chars)
+  if (earned.economy !== curEcon) {
+    try {
+      const savedEcon = await change($, 'economy', v => economyOf(v) ?? curEcon, was => earnStrokes(was, chars).economy)
+      await update($, economy, () => savedEcon)
+    } catch (err) {
+      log($)(err)
+    }
+  }
+  if (uncovered && epoch === rt.sessionEpoch) await showUnlocked($, rt, uncovered, countsOf(p, c)[uncovered.id])
+  await redrawUnlocked($, Boolean(uncovered))
+}
+
+/** Serialized flush triggered by the periodic tick; deduplicates overlapping ticks during slow store writes. */
+function scheduleFlush($: EngineInterface, rt: ModRuntime): Promise<void> {
+  if (rt.isFlushScheduled) return rt.queue.idle()
+  rt.isFlushScheduled = true
+  return rt.queue.run(async () => {
+    try {
+      await flushOnceUnlocked($, rt)
+      await redrawUnlocked($)
+    } finally {
+      rt.isFlushScheduled = false
+    }
+  })
+}
+
 async function setTheme($: EngineInterface) {
   // A thick glass keeps the conversation readable over the dark sand; the panels keep their own color.
   return await $.theme.set({ backdrop: { scene: SCENE, glass: { blur: 8, opacity: 0.85 } } })
 }
 
-async function start($: EngineInterface, surface: string | null): Promise<void> {
-  const language = await languageOf($, surface)
-  await update($, lang, () => language)
-  const id = await $.session.id().catch(err => (log($)(err), ''))
-  await update($, session, () => (typeof id === 'string' ? id : ''))
-  await update($, isTerminal, () => surface === 'terminal')
-  const prefs: unknown = await $.store.get('prefs')
-  const on = !(prefs && typeof prefs === 'object' && (prefs as { isOn?: unknown }).isOn === false)
-  await update($, isOn, () => on)
-  await load($)
-  if (on) await setTheme($)
-  await redraw($, true)
+function start($: EngineInterface, rt: ModRuntime, surface: string | null): Promise<void> {
+  return rt.queue.run(async () => {
+    const language = await languageOf($, surface)
+    await update($, lang, () => language)
+    const id = await $.session.id().catch(err => (log($)(err), ''))
+    await update($, session, () => (typeof id === 'string' ? id : ''))
+    await update($, isTerminal, () => surface === 'terminal')
+    const prefs: unknown = await $.store.get('prefs')
+    const on = !(prefs && typeof prefs === 'object' && (prefs as { isOn?: unknown }).isOn === false)
+    await update($, isOn, () => on)
+    await loadUnlocked($)
+    if (on) await setTheme($)
+    await redrawUnlocked($, true)
+  })
 }
 
-async function command($: EngineInterface, args: string): Promise<string> {
+function attach($: EngineInterface, rt: ModRuntime, surface: string | null): Promise<void> {
+  return rt.queue.run(async () => {
+    if (surface !== 'desktop') return
+    const language = await languageOf($, surface)
+    await update($, lang, () => language)
+    // Another window may have dug meanwhile: the dune shows the dig as it is stored now.
+    await loadUnlocked($)
+    await redrawUnlocked($, true)
+    if (await read($, isOn)) await setTheme($)
+  })
+}
+
+function reload($: EngineInterface, rt: ModRuntime): Promise<void> {
+  return rt.queue.run(async () => {
+    rt.backdrop.clear()
+    await loadUnlocked($)
+    await redrawUnlocked($, true)
+  })
+}
+
+/**
+ * Hardened `/clear`: synchronously bumps `sessionEpoch` and drops buffered keystrokes so any in-flight flush
+ * cannot re-lock the new conversation, then clears all per-session atoms in queue order.
+ */
+function clearSession($: EngineInterface, rt: ModRuntime): Promise<void> {
+  rt.sessionEpoch++
+  rt.bufferedChars = 0
+  rt.backdrop.clear()
+  return rt.queue.run(async () => {
+    await update($, session, () => '')
+    await update($, sessionFind, () => '')
+    await update($, found, () => '')
+    await update($, assembled, () => '')
+    await update($, pending, () => 0)
+    await update($, finds, n => n + 1)
+    await redrawUnlocked($, true)
+  })
+}
+
+/**
+ * Assembles a creature into the trophy case, judged on the parts the store holds now. Written with a versioned write,
+ * so two windows pressing at once make one trophy, and only the press that made it shows the moment.
+ */
+function assembleCreature($: EngineInterface, rt: ModRuntime, id: string): Promise<void> {
+  return rt.queue.run(async () => {
+    const now = await $.clock.now()
+    const counts = countsOf(partsOf(await $.store.get('parts')), collectionOf(await $.store.get('collection')))
+    let isMade = false
+    const t = await change($, 'trophies', trophiesOf, was => {
+      const next = assemble(was, counts, id, now)
+      isMade = next !== was
+      return next
+    })
+    await update($, trophies, () => t)
+    const c = CREATURES.find(x => x.id === id)
+    const set = biomeOf(id)
+    if (isMade && c) await showAssembledUnlocked($, rt, c, set && isSetDone(t, set) ? set : undefined)
+    else $.ui.invalidate('ui.render')
+  })
+}
+
+/**
+ * Strikes `(col, row)` on the top-down excavation grid. When the strike uncovers the buried fossil, persists
+ * `parts` / `collection` BEFORE advancing `expedition` and `economy` so a store failure can never lose a find.
+ */
+export function excavate($: EngineInterface, rt: ModRuntime, col: number, row: number): Promise<ExcavateResult> {
+  return rt.queue.run(async () => {
+    const now = await $.clock.now()
+    const b = await readBundle($, now)
+    const res = excavateTile(b.economy, b.expedition, col, row, b.parts, b.collection, now)
+    if (!res.ok) {
+      await update($, economy, () => b.economy)
+      await update($, expedition, () => b.expedition)
+      return res
+    }
+    let nextParts = b.parts
+    let nextCollection = b.collection
+    if (res.strike.found) {
+      const f = res.strike.found
+      if (partOf(f.id)) nextParts = await change($, 'parts', partsOf, was => collectPart(was, f.id, now))
+      else nextCollection = await change($, 'collection', collectionOf, was => collect(was, f, now))
+    }
+    const targetGrid = res.nextGrid ?? res.grid
+    const savedGrid = await change($, 'expedition', v => digGridOf(v) ?? b.expedition, () => targetGrid)
+    const savedEcon = await change($, 'economy', v => economyOf(v) ?? b.economy, () => res.economy)
+    await update($, expedition, () => savedGrid)
+    await update($, economy, () => savedEcon)
+    if (res.strike.found) {
+      const curDig = b.dig2 ?? b.legacyDig ?? firstDig(now, nextParts, nextCollection)
+      await update($, view, () => viewOf(curDig, nextParts, nextCollection))
+      await showUnlocked($, rt, res.strike.found, countsOf(nextParts, nextCollection)[res.strike.found.id])
+      await redrawUnlocked($, true)
+    } else {
+      $.ui.invalidate('ui.render')
+    }
+    return res
+  })
+}
+
+export function selectExpeditionTool($: EngineInterface, rt: ModRuntime, tool: ToolId): Promise<EconomyState> {
+  return rt.queue.run(async () => {
+    const now = await $.clock.now()
+    const b = await readBundle($, now)
+    const next = selectTool(b.economy, tool)
+    if (next === b.economy) {
+      await update($, economy, () => b.economy)
+      return b.economy
+    }
+    const saved = await change($, 'economy', v => economyOf(v) ?? b.economy, was => selectTool(was, tool))
+    await update($, economy, () => saved)
+    $.ui.invalidate('ui.render')
+    return saved
+  })
+}
+
+export function upgradeExpeditionTool($: EngineInterface, rt: ModRuntime, tool: ToolId): Promise<UpgradeToolResult> {
+  return rt.queue.run(async () => {
+    const now = await $.clock.now()
+    const b = await readBundle($, now)
+    let outcome: UpgradeToolResult = { ok: false, economy: b.economy, reason: 'insufficient_coins' }
+    const saved = await change($, 'economy', v => economyOf(v) ?? b.economy, was => {
+      outcome = upgradeTool(was, tool)
+      return outcome.economy
+    })
+    await update($, economy, () => saved)
+    if (outcome.ok) $.ui.invalidate('ui.render')
+    return outcome
+  })
+}
+
+export function unlockExpeditionSite($: EngineInterface, rt: ModRuntime, siteId: SiteId): Promise<UnlockSiteResult> {
+  return rt.queue.run(async () => {
+    const now = await $.clock.now()
+    const b = await readBundle($, now)
+    let outcome: UnlockSiteResult = { ok: false, economy: b.economy, reason: 'insufficient_coins' }
+    const saved = await change($, 'economy', v => economyOf(v) ?? b.economy, was => {
+      outcome = unlockSite(was, siteId)
+      return outcome.economy
+    })
+    await update($, economy, () => saved)
+    if (outcome.ok) $.ui.invalidate('ui.render')
+    return outcome
+  })
+}
+
+export function switchExpeditionSite($: EngineInterface, rt: ModRuntime, siteId: SiteId): Promise<StartExpeditionResult> {
+  return rt.queue.run(async () => {
+    const now = await $.clock.now()
+    const b = await readBundle($, now)
+    const outcome = startSiteExpedition(b.economy, siteId, b.parts, b.collection, now)
+    if (!outcome.ok) return outcome
+    const savedGrid = await change($, 'expedition', v => digGridOf(v) ?? b.expedition, () => outcome.expedition)
+    const savedEcon = await change($, 'economy', v => economyOf(v) ?? b.economy, () => outcome.economy)
+    await update($, expedition, () => savedGrid)
+    await update($, economy, () => savedEcon)
+    $.ui.invalidate('ui.render')
+    return { ok: true, economy: savedEcon, expedition: savedGrid }
+  })
+}
+
+export function unlockMuseumFloor($: EngineInterface, rt: ModRuntime): Promise<UnlockFloorResult> {
+  return rt.queue.run(async () => {
+    const now = await $.clock.now()
+    const b = await readBundle($, now)
+    let outcome: UnlockFloorResult = { ok: false, economy: b.economy, reason: 'insufficient_coins' }
+    const saved = await change($, 'economy', v => economyOf(v) ?? b.economy, was => {
+      outcome = unlockFloor(was)
+      return outcome.economy
+    })
+    await update($, economy, () => saved)
+    if (outcome.ok) $.ui.invalidate('ui.render')
+    return outcome
+  })
+}
+
+export function mountTrophy($: EngineInterface, rt: ModRuntime, slot: number, creatureId: string): Promise<MountResult> {
+  return rt.queue.run(async () => {
+    const now = await $.clock.now()
+    const b = await readBundle($, now)
+    let outcome: MountResult = { ok: false, economy: b.economy, reason: 'invalid_slot' }
+    const saved = await change($, 'economy', v => economyOf(v) ?? b.economy, was => {
+      outcome = mountCreature(was, b.trophies, slot, creatureId)
+      return outcome.economy
+    })
+    await update($, economy, () => saved)
+    if (outcome.ok) $.ui.invalidate('ui.render')
+    return outcome
+  })
+}
+
+export function unmountTrophy($: EngineInterface, rt: ModRuntime, slot: number): Promise<UnmountResult> {
+  return rt.queue.run(async () => {
+    const now = await $.clock.now()
+    const b = await readBundle($, now)
+    let outcome: UnmountResult = { ok: false, economy: b.economy, reason: 'invalid_slot' }
+    const saved = await change($, 'economy', v => economyOf(v) ?? b.economy, was => {
+      outcome = unmountPedestal(was, slot)
+      return outcome.economy
+    })
+    await update($, economy, () => saved)
+    if (outcome.ok) $.ui.invalidate('ui.render')
+    return outcome
+  })
+}
+
+export function collectIncome($: EngineInterface, rt: ModRuntime): Promise<{ economy: EconomyState; collected: number }> {
+  return rt.queue.run(async () => {
+    const now = await $.clock.now()
+    const b = await readBundle($, now)
+    const counts = countsOf(b.parts, b.collection)
+    let collected = 0
+    const saved = await change($, 'economy', v => economyOf(v) ?? b.economy, was => {
+      const next = collectMuseumIncome(was, counts, b.trophies, now)
+      collected = next.collected
+      return next.economy
+    })
+    await update($, economy, () => saved)
+    if (collected > 0) $.ui.invalidate('ui.render')
+    return { economy: saved, collected }
+  })
+}
+
+/** Opens the collection pane from the footer chip; reports refusal or no-room via toast without throwing. */
+async function openPane($: EngineInterface): Promise<void> {
+  const S = await stringsOf($)
+  try {
+    const res = await $.ui.open({ id: PANE, title: S.title })
+    if (res && res.isPlaced) {
+      await update($, isOpen, () => true)
+    } else {
+      await update($, isOpen, () => false)
+      $.ui.toast(S.notPlaced)
+    }
+  } catch (err) {
+    log($)(err)
+    await update($, isOpen, () => false).catch(log($))
+    $.ui.toast(S.openFailed(message(err)))
+  }
+}
+
+/** Closes the collection pane from the footer chip; runs outside the write queue so `ui.close` cannot deadlock. */
+async function closePane($: EngineInterface): Promise<void> {
+  try {
+    await $.ui.close({ id: PANE })
+  } finally {
+    await update($, isOpen, () => false).catch(log($))
+  }
+}
+
+async function command($: EngineInterface, rt: ModRuntime, args: string): Promise<string> {
   const S = await stringsOf($)
   const word = args.trim().toLowerCase()
   if (word === '') {
     const { isPlaced } = await $.ui.open({ id: PANE, title: S.title })
+    await update($, isOpen, () => Boolean(isPlaced))
     return isPlaced ? S.opened : S.notPlaced
   }
   if (word === 'on' || word === 'off') {
-    const on = word === 'on'
-    await update($, isOn, () => on)
-    await $.store.set('prefs', { isOn: on })
-    if (!on) {
-      await $.theme.clear()
-      return S.off
-    }
-    const r = await setTheme($)
-    return r.isDrawn ? S.on : S.notDrawn(r.reason)
+    return await rt.queue.run(async () => {
+      const on = word === 'on'
+      await update($, isOn, () => on)
+      await $.store.set('prefs', { isOn: on })
+      if (!on) {
+        await $.theme.clear()
+        return S.off
+      }
+      const r = await setTheme($)
+      return r.isDrawn ? S.on : S.notDrawn(r.reason)
+    })
   }
   return S.unknownArg(args.trim())
 }
 
 export const register: Register = on => {
+  const rt = createModRuntime()
+
   on('session.start', async ($, e, next) => {
     const r = await next(e)
     try {
-      await start($, e.surface)
+      await start($, rt, e.surface)
     } catch (err) {
       log($)(err)
     }
@@ -476,9 +852,7 @@ export const register: Register = on => {
       log($)(err)
     }
     $.clock.every(TICK_MS, () => {
-      flush($)
-        .then(() => redraw($))
-        .catch(log($))
+      scheduleFlush($, rt).catch(log($))
     })
     return r
   })
@@ -487,13 +861,7 @@ export const register: Register = on => {
   on('session.attach', async ($, e, next) => {
     const r = await next(e)
     try {
-      if (e.surface !== 'desktop') return r
-      const language = await languageOf($, e.surface)
-      await update($, lang, () => language)
-      // Another window may have dug meanwhile: the dune shows the dig as it is stored now.
-      await load($)
-      await redraw($, true)
-      if (await read($, isOn)) await setTheme($)
+      await attach($, rt, e.surface)
     } catch (err) {
       log($)(err)
     }
@@ -504,13 +872,8 @@ export const register: Register = on => {
   // so the new conversation can dig again, and drop the cached session id so the next read picks up the new one.
   on('session.end', async ($, e, next) => {
     if (e.reason === 'clear') {
-      sessionEpoch++
       try {
-        await update($, session, () => '')
-        await update($, sessionFind, () => '')
-        await update($, found, () => '')
-        await update($, finds, n => n + 1)
-        await redraw($, true)
+        await clearSession($, rt)
       } catch (err) {
         log($)(err)
       }
@@ -518,47 +881,110 @@ export const register: Register = on => {
     return next(e)
   })
 
-  // The count is taken beside the edit, never in its way: the key lands at once.
-  on('prompt.edit', ($, e, next) => {
+  // Zero-IPC hot path: count characters synchronously in memory; the next tick drains them through the write queue.
+  on('prompt.edit', (_, e, next) => {
     const n = charsOf(e.inputText)
-    if (n > 0) void typed($, n).catch(log($))
+    if (n > 0) rt.bufferedChars += n
     return next(e)
   })
+
+  on('ui.render', { component: 'SessionMode' }, async ($, e, next) => {
+    const r = await next(e)
+    const { Box, Button } = $.ui.resolve(e)
+    const [up, S] = await Promise.all([read($, isOpen), stringsOf($)])
+    return (
+      <Box flexDirection="row" gap={1}>
+        {r}
+        <Button key="fossils-toggle" plain dimColor={!up} onPress={() => void (up ? closePane($) : openPane($)).catch(log($))}>
+          {S.title}
+        </Button>
+      </Box>
+    )
+  }).catch(($, e, next) => next(e))
+
+  on('ui.close', async ($, e, next) => {
+    const r = await next(e)
+    if (e.id === PANE) await update($, isOpen, () => false)
+    return r
+  }).catch(($, e, next) => next(e))
 
   on('ui.render', { component: 'Backdrop' }, async ($, e, next) => {
     if (e.surface !== 'desktop' && e.surface !== 'mobile') return next(e)
     if (e.props.plugin !== PLUGIN || e.props.scene !== SCENE) return next(e)
     const ui = $.ui.resolve(e)
     if (!('Svg' in ui)) return next(e)
-    const [v, p, justFound, justMade, S] = await Promise.all([read($, view), read($, pending), read($, found), read($, assembled), stringsOf($)])
+    const [rawV, p, justFound, justMade, mineId, econ, exp, S] = await Promise.all([
+      read($, view),
+      read($, pending),
+      read($, found),
+      read($, assembled),
+      read($, sessionFind),
+      read($, economy),
+      read($, expedition),
+      stringsOf($),
+    ])
+    const v = rawV && rawV.dig && typeof rawV.dig.fossil === 'string' ? rawV : EMPTY_VIEW
+    const baseState: BackdropState = {
+      site: econ.site,
+      pedestals: econ.pedestals,
+      floors: econ.floors,
+      tool: econ.tool,
+    }
     const made = CREATURES.find(c => c.id === justMade)
     if (made) {
       const whole = assembledOf(made)
-      return <ui.Svg source={sceneSvg(whole, 1, true)} alt={S.altAssembled(S.name(whole))} />
+      return <ui.Svg source={rt.backdrop.get(whole, STEPS, true, baseState)} alt={S.altAssembled(S.name(whole))} />
     }
     const shown = justFound ? buriedOf(justFound) : undefined
-    if (shown) return <ui.Svg source={sceneSvg(shown, 1, true)} alt={S.altFound(S.name(shown))} />
+    if (shown) return <ui.Svg source={rt.backdrop.get(shown, STEPS, true, baseState)} alt={S.altFound(S.name(shown))} />
     // A session that has had its find keeps it on the sand, whole.
-    const mine = buriedOf(await read($, sessionFind))
-    if (mine) return <ui.Svg source={sceneSvg(mine, 1, true)} alt={S.altDone(S.name(mine))} />
-    const f = buriedOf(v.dig.fossil)!
-    const share = shareAt(v.dig, p, await $.clock.now())
+    const mine = mineId ? buriedOf(mineId) : undefined
+    if (mine) return <ui.Svg source={rt.backdrop.get(mine, STEPS, true, baseState)} alt={S.altDone(S.name(mine))} />
+    const f = buriedOf(v.dig.fossil) ?? partOf(FIRST_PART)!
+    const digSafe: Dig = buriedOf(v.dig.fossil) ? v.dig : freshDig(f, 0)
+    const share = shareAt(digSafe, p, await $.clock.now())
     // Drawn at the step, so the picture changes only when the step moves.
-    const at = stepOf(share) / STEPS
-    return <ui.Svg source={sceneSvg(f, at, false)} alt={S.alt(S.size[f.size], Math.floor(share * 100))} />
+    const atStep = stepOf(share)
+    const digState: BackdropState = exp.strokesUsed > 0 ? { ...baseState, grid: exp } : baseState
+    return <ui.Svg source={rt.backdrop.get(f, atStep, false, digState)} alt={S.alt(S.size[f.size], Math.floor(share * 100))} />
   }).catch(($, e, next) => next(e))
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
-    const S = await stringsOf($)
-    const [v, p, t, mine] = await Promise.all([read($, view), read($, pending), read($, trophies), read($, sessionFind)])
-    const pct = Math.floor(shareAt(v.dig, p, await $.clock.now()) * 100)
-    const had = mine ? buriedOf(mine) : undefined
-    return await drawPane($, e, { S, v, t, had, f: buriedOf(v.dig.fossil)!, pct, assemble: id => void assembleCreature($, id).catch(log($)) })
-  })
+    let S = EN
+    try {
+      S = await stringsOf($)
+      const [rawV, p, t, mine] = await Promise.all([read($, view), read($, pending), read($, trophies), read($, sessionFind)])
+      const v = rawV && rawV.dig && typeof rawV.dig.fossil === 'string' ? rawV : EMPTY_VIEW
+      const f = buriedOf(v.dig.fossil) ?? partOf(FIRST_PART)!
+      const digSafe: Dig = buriedOf(v.dig.fossil) ? v.dig : freshDig(f, 0)
+      const pct = Math.floor(shareAt(digSafe, p, await $.clock.now()) * 100)
+      const had = mine ? buriedOf(mine) : undefined
+      return await drawPane($, e, {
+        S,
+        v: digSafe === v.dig ? v : { ...v, dig: digSafe },
+        t,
+        had,
+        f,
+        pct,
+        assemble: id => void assembleCreature($, rt, id).catch(log($)),
+      })
+    } catch (err) {
+      log($)(err)
+      const { Box, Text, Button } = $.ui.resolve(e)
+      return (
+        <Box flexDirection="column" gap="sm">
+          <Text>{S.paneError}</Text>
+          <Box key="pane-error-actions" flexDirection="row">
+            <Button key="pane-retry" variant="secondary" label={S.retry} onPress={() => void reload($, rt).catch(log($))} />
+          </Box>
+        </Box>
+      )
+    }
+  }).catch(($, e, next) => next(e))
 
   on('command.run', { command: COMMAND }, async ($, e) => {
     try {
-      return { text: await command($, e.args) }
+      return { text: await command($, rt, e.args) }
     } catch (err) {
       return { text: message(err) }
     }

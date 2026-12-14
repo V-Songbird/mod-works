@@ -144,6 +144,8 @@ declare module 'claude-code' {
       museumFloor: number
       /** Selected pedestal index for mounting or storehouse swapping, or `-1` when none. */
       selectedPedestal: number
+      /** Whether the fossil collection pane is currently open, synced with the SessionMode footer chip. */
+      isOpen: boolean
     }
   }
 }
