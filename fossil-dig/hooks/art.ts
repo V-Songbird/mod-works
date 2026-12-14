@@ -1163,3 +1163,154 @@ export function spriteFor(id: string): readonly string[] {
   if (!s) throw new Error(`fossil-dig: no pixel sprite drawn for ${id}`)
   return s
 }
+
+/**
+ * Inks for top-down prop, tool, visitor, and miniature exhibit sprites (`PROP_SPRITES`), mapped to `scene.ts` palette
+ * classes: `o` outline, `h` bright ivory, `m` mid bone/metal, `s` grain shade, `a` brass/amber, `g` moss foliage,
+ * `c` crimson velvet, `t` masonry stone, `w` earth/wood, `.` empty.
+ */
+export const PROP_INKS = {
+  o: 'bo',
+  h: 'bh',
+  m: 'bm',
+  s: 'bs',
+  a: 'a',
+  g: 'ms',
+  c: 'cp',
+  t: 'st',
+  w: 'n',
+} as const
+
+export type PropInkLetter = keyof typeof PROP_INKS
+
+/** Validates a hand-drawn prop sprite: uniform row widths and known `PROP_INKS` letters only. */
+export function propSpriteOf(rows: readonly string[]): readonly string[] {
+  if (rows.length === 0 || rows[0]!.length === 0) throw new Error('a prop sprite needs at least one row and one column')
+  const width = rows[0]!.length
+  rows.forEach((row, y) => {
+    if (row.length !== width) throw new Error(`prop sprite row ${y} is ${row.length} wide, not ${width}`)
+    const bad = [...row].find(ch => ch !== '.' && !(ch in PROP_INKS))
+    if (bad !== undefined) throw new Error(`prop sprite row ${y} has an unknown letter "${bad}"`)
+  })
+  return rows
+}
+
+/** Hand-drawn pixel props, tools, coins, visitors, and miniature museum relics (kept separate from the 85 fossil `SPRITES`). */
+export const PROP_SPRITES: Readonly<Record<string, readonly string[]>> = {
+  'tool:shovel': propSpriteOf([
+    '........ooo.',
+    '.......ohao.',
+    '......oahao.',
+    '.....ooaoo..',
+    '....oao.....',
+    '...oao......',
+    '..oao.......',
+    '.oohho......',
+    'ohhmmho.....',
+    'ohmmsho.....',
+    '.osssho.....',
+    '..oooo......',
+  ]),
+  'tool:pickaxe': propSpriteOf([
+    '..ooooooo...',
+    '.ohhhhhhhoo.',
+    'ohmmsssohaho',
+    '.oooo..oahho',
+    '......oaooo.',
+    '.....oao....',
+    '....oao.....',
+    '...oao......',
+    '..oao.......',
+    '.oao........',
+    'oao.........',
+    '.o..........',
+  ]),
+  'icon:coin': propSpriteOf([
+    '..ooooo..',
+    '.oaaaaao.',
+    'oaahhaaao',
+    'oahaaahao',
+    'oahaahaoo',
+    'oaahhaaao',
+    'oaaaaaaao',
+    '.oaaaaao.',
+    '..ooooo..',
+  ]),
+  'icon:crate': propSpriteOf([
+    'ooooooooooo',
+    'oawwwwwwwao',
+    'owwawwwwawo',
+    'owwwawwwawo',
+    'ooooooooooo',
+    'owwwawwwawo',
+    'owwawwwwawo',
+    'oawwwwwwwao',
+    'ooooooooooo',
+  ]),
+  'icon:lantern': propSpriteOf([
+    '..ooo..',
+    '.oaaao.',
+    'oahhhho',
+    'oahmhao',
+    'oahhhho',
+    '.oaaao.',
+    '..ooo..',
+  ]),
+  'icon:visitor-a': propSpriteOf([
+    '..ooo..',
+    '.oaaao.',
+    '.oahao.',
+    'oocccho',
+    'occccco',
+    'occccco',
+    '.oocco.',
+    '.oo.oo.',
+    '.o...o.',
+  ]),
+  'icon:visitor-b': propSpriteOf([
+    '..ooo..',
+    '.osssso',
+    '.osmho.',
+    'oogggoo',
+    'ogggggo',
+    'ogggggo',
+    '.oogoo.',
+    '.oo.oo.',
+    '.o...o.',
+  ]),
+  'mini:sea': propSpriteOf([
+    '..hhhhh..',
+    '.hmomomh.',
+    'hmmomomsh',
+    '.hsosos..',
+    '..sssss..',
+  ]),
+  'mini:sky': propSpriteOf([
+    'hh.....hh',
+    '.hmh.hmh.',
+    '..hmmsh..',
+    '...hsh...',
+    '...s.s...',
+  ]),
+  'mini:land': propSpriteOf([
+    '....hhhh.',
+    '..hhmmmsh',
+    '.hmmssss.',
+    'hhmm..s..',
+    'ss.s..s..',
+  ]),
+  'mini:relic': propSpriteOf([
+    '..hhhhh..',
+    '.hmmmmmh.',
+    '.hmsssmh.',
+    '..hsssh..',
+    '...sss...',
+  ]),
+}
+
+/** Returns a validated prop/tool/visitor sprite by id, throwing on unknown ids. */
+export function propSpriteFor(id: string): readonly string[] {
+  const s = PROP_SPRITES[id]
+  if (!s) throw new Error(`fossil-dig: no prop sprite drawn for ${id}`)
+  return s
+}
