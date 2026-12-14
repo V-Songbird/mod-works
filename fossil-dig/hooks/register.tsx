@@ -1,6 +1,6 @@
 // Fossil dig: a night dune behind the conversation in the desktop app. What the person types in the prompt box
 // uncovers a buried part of a creature, a bigger one taking longer; each part uncovered joins the collection, which
-// /fosiles opens in a pane. The dig and the collection keep across sessions in the store; while nobody types, the sand
+// /fossils (alias /fosiles) opens in a pane. The dig and the collection keep across sessions in the store; while nobody types, the sand
 // slowly covers an unfinished part again. The dig is shared by every session, but each session uncovers at most one
 // part: after its find it digs no more, and the next session goes on with the shared dig. Only counts are kept, never
 // what was typed. The terminal draws no backdrop, so there the dig is a status line.
@@ -22,7 +22,8 @@ import { variantOf } from './variants'
 const PLUGIN = 'fossil-dig'
 const SCENE = 'dune'
 const PANE = 'fossil-dig'
-const COMMAND = 'fosiles'
+const COMMAND = 'fossils'
+const ALIASES = ['fosiles'] as const
 /** The store key of the dig since 0.2.0. */
 const DIG = 'dig-2'
 /** How often typed characters are added to the stored dig, and the burial looked at. */
@@ -87,7 +88,7 @@ export const EN = {
   on: 'The dune is back behind the conversation.',
   off: 'The dune is hidden and the app’s own look is back. Your dig goes on.',
   notDrawn: (reason: string) => `Saved. This window does not draw the backdrop: ${reason}`,
-  unknownArg: (arg: string) => `No such option: ${arg}. Use /fosiles, /fosiles on or /fosiles off.`,
+  unknownArg: (arg: string) => `No such option: ${arg}. Use /fossils, /fossils on or /fossils off.`,
   assemble: 'Assemble',
   case: 'Trophy case',
   grade: ['Assembled', 'Bronze', 'Silver', 'Gold'] as readonly string[],
@@ -251,6 +252,16 @@ async function change<T>($: EngineInterface, key: string, parse: (v: unknown) =>
   throw new Error(`${key}: another session kept writing it`)
 }
 
+/** The current session's id, refreshed lazily after a `/clear` empties the cached atom. */
+async function sessionIdOf($: EngineInterface): Promise<string> {
+  const cur = await read($, session)
+  if (cur) return cur
+  const id = await $.session.id().catch(err => (log($)(err), ''))
+  const next = typeof id === 'string' ? id : ''
+  if (next) await update($, session, () => next)
+  return next
+}
+
 /**
  * Reads the dig and the collection from the store. With no `dig-2` yet, it adopts the 0.1.0 dig, or buries a first
  * part, inside the versioned write, so a `dig-2` another window wrote meanwhile wins.
@@ -267,7 +278,7 @@ async function load($: EngineInterface): Promise<View> {
   const t = trophiesOf(await $.store.get('trophies'))
   await update($, trophies, () => t)
   // A find this session made stands even when writing it to `sessions` failed.
-  const had = findOf(sessionsOf(await $.store.get('sessions')), await read($, session))
+  const had = findOf(sessionsOf(await $.store.get('sessions')), await sessionIdOf($))
   await update($, sessionFind, was => had ?? was)
   const v = viewOf(d, parts, collection)
   return await update($, view, () => v)
@@ -333,6 +344,8 @@ async function typed($: EngineInterface, n: number): Promise<void> {
 
 /** True while a flush runs: a tick that comes during a slow store write must not add the same characters twice. */
 let isFlushing = false
+/** Bumped on `/clear` so an in-flight flush from before the clear cannot re-lock the new conversation. */
+let sessionEpoch = 0
 
 /** Adds this session's typed characters to the stored dig; what they uncover joins the collection. */
 async function flush($: EngineInterface): Promise<void> {
@@ -346,10 +359,12 @@ async function flush($: EngineInterface): Promise<void> {
 }
 
 async function flushOnce($: EngineInterface): Promise<void> {
+  const epoch = sessionEpoch
   const chars = await read($, pending)
   if (chars <= 0) return
   if (await read($, sessionFind)) return void (await update($, pending, () => 0))
   const now = await $.clock.now()
+  const id = await sessionIdOf($)
   const collection = collectionOf(await $.store.get('collection'))
   const parts = partsOf(await $.store.get('parts'))
   let uncovered: Fossil | undefined
@@ -363,17 +378,16 @@ async function flushOnce($: EngineInterface): Promise<void> {
   let c = collection
   if (uncovered) {
     const f = uncovered
-    // This session's one find: set here first, so no later tick digs again even if the write below fails.
-    await update($, sessionFind, () => f.id)
-    const id = await read($, session)
-    if (id) await change($, 'sessions', sessionsOf, was => withSession(was, id, f.id))
+    // Persist the find before locking this session: a failure here must not lock the session out without crediting it.
     // A part goes to `parts`; a 0.1.0 fossil to the 0.1.0 collection, as 0.1.0 writes it.
     if (partOf(f.id)) p = await change($, 'parts', partsOf, was => collectPart(was, f.id, now))
     else c = await change($, 'collection', collectionOf, was => collect(was, f, now))
+    if (epoch === sessionEpoch) await update($, sessionFind, () => f.id)
+    if (id) await change($, 'sessions', sessionsOf, was => withSession(was, id, f.id)).catch(log($))
   }
   const v = viewOf(d, p, c)
   await update($, view, () => v)
-  if (uncovered) await show($, uncovered, countsOf(p, c)[uncovered.id])
+  if (uncovered && epoch === sessionEpoch) await show($, uncovered, countsOf(p, c)[uncovered.id])
   await redraw($, Boolean(uncovered))
 }
 
@@ -454,10 +468,10 @@ export const register: Register = on => {
     } catch (err) {
       log($)(err)
     }
-    // On its own, so a fault in the start still leaves the person `/fosiles off`.
+    // On its own, so a fault in the start still leaves the person `/fossils off`.
     try {
       const S = await stringsOf($)
-      await $.command.register({ name: COMMAND, description: S.description, argumentHint: 'on|off' })
+      await $.command.register({ name: COMMAND, aliases: ALIASES, description: S.description, argumentHint: 'on|off' })
     } catch (err) {
       log($)(err)
     }
@@ -484,6 +498,24 @@ export const register: Register = on => {
       log($)(err)
     }
     return r
+  })
+
+  // A `/clear` starts a fresh conversation in the same process without firing `session.start`: clear the prior find
+  // so the new conversation can dig again, and drop the cached session id so the next read picks up the new one.
+  on('session.end', async ($, e, next) => {
+    if (e.reason === 'clear') {
+      sessionEpoch++
+      try {
+        await update($, session, () => '')
+        await update($, sessionFind, () => '')
+        await update($, found, () => '')
+        await update($, finds, n => n + 1)
+        await redraw($, true)
+      } catch (err) {
+        log($)(err)
+      }
+    }
+    return next(e)
   })
 
   // The count is taken beside the edit, never in its way: the key lands at once.

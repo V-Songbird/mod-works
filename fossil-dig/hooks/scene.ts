@@ -1,8 +1,9 @@
 // The night dune behind the conversation, and the small drawings in the collection. Every color of both is in PALETTE:
-// the detail (sky depth, ripples, strata, the spoil heap, moonlight) is drawn from those colors at an opacity.
-import { SCALE } from './catalog'
+// the detail (sky depth, ripples, dig tiles, spoil heap, moonlight) is drawn from those colors at an opacity.
+import { spriteFor } from './art'
 import type { Fossil } from './catalog'
-import { band, Canvas, FRAME, seq } from './pixel'
+import { LAYERS } from './dig'
+import { band, Canvas, FRAME, paint, seq } from './pixel'
 
 /** Night first, and a moonlit variant the scene takes in the app's light mode. */
 export const PALETTE = {
@@ -31,41 +32,20 @@ const VOLUME =
   '<stop class="vh" offset="0"/><stop class="vm" offset=".5"/><stop class="vs" offset="1"/></radialGradient>'
 
 /**
- * The bone's surface on the dune, as filters on its one drawing: a soft shadow in the pit's color; the moonlit edge;
- * and relief, its height the drawing's own edge softened plus fine noise for a pitted, porous bone, lit by the moon
- * from the upper right with a diffuse light that shades it and a specular one for its highlights.
+ * The bone's soft shadow for collection cards; the dune itself is drawn in pixel art without SVG filters.
  */
 const SHADE =
   '<filter id="fd-shade" x="-10%" y="-15%" width="120%" height="130%">' +
   '<feFlood class="fl-sh"/><feComposite in2="SourceAlpha" operator="in"/><feGaussianBlur stdDeviation="3.4"/></filter>'
-const SURFACE =
-  SHADE +
-  '<filter id="fd-moon"><feFlood class="fl-lit"/><feComposite in2="SourceAlpha" operator="in"/></filter>' +
-  '<filter id="fd-relief" x="-3%" y="-6%" width="106%" height="112%" color-interpolation-filters="sRGB">' +
-  '<feGaussianBlur in="SourceAlpha" stdDeviation="1.3" result="edge"/>' +
-  '<feTurbulence type="fractalNoise" baseFrequency=".5" numOctaves="2" seed="7" result="noise"/>' +
-  // The edge rises to .86 at most, so the noise still pits the bone's middle instead of clipping at full height.
-  '<feComposite in="noise" in2="edge" operator="arithmetic" k2=".13" k3=".86" result="height"/>' +
-  '<feDiffuseLighting in="height" class="lt" surfaceScale="3" diffuseConstant="1.12" result="shade"><feDistantLight azimuth="-45" elevation="55"/></feDiffuseLighting>' +
-  '<feSpecularLighting in="height" class="lt" surfaceScale="3" specularConstant=".6" specularExponent="20" result="shine"><feDistantLight azimuth="-45" elevation="35"/></feSpecularLighting>' +
-  '<feComposite in="SourceGraphic" in2="shade" operator="arithmetic" k1="1.04" result="body"/>' +
-  '<feComposite in="shine" in2="SourceAlpha" operator="in" result="gloss"/>' +
-  '<feComposite in="gloss" in2="body" operator="arithmetic" k2=".55" k3="1"/></filter>'
-
-/** The dig's own classes: the sand's lines and marks, the strata and the tool, each from a palette color. */
-const sceneCss = (p: Palette): string =>
-  lightCss(p) +
-  `.rip{fill:none;stroke:${p.grain};stroke-width:2;stroke-linecap:round}` +
-  `.dot{fill:${p.grain}}.cap{fill:${p.grain}}.clump{fill:${p.amber}}` +
-  `.st{fill:none;stroke-linecap:round}.s1{stroke:${p.grain}}.s2{stroke:${p.amber}}.s3{stroke:${p.pit}}` +
-  `.tool{fill:none;stroke:${p.grain};stroke-width:5;stroke-linecap:round}.blade{fill:${p.grain}}`
 
 /**
- * The pixel sky's and dunes' inks (`q` and the canvas's class): a tone of the palette, its shades at an opacity. The
- * zenith darkens with the pit at night and with the far sand in light mode; the stars go out in light mode.
+ * The pixel sky's, dunes', dig's and sprites' inks (`q` and the canvas's class): a tone of the palette, its shades at
+ * an opacity. The zenith darkens with the pit at night and with the far sand in light mode; the stars go out in light
+ * mode. Bone keeps the night grain for its shadow in both modes so it stays clear against the pit floor.
  */
 const pixelCss = (p: Palette): string =>
-  `.qs{fill:${p.sky}}.qf{fill:${p.far}}.qm{fill:${p.mid}}.qn{fill:${p.near}}.qg{fill:${p.grain}}.qmo{fill:${p.bone}}`
+  `.qs{fill:${p.sky}}.qf{fill:${p.far}}.qm{fill:${p.mid}}.qn{fill:${p.near}}.qg{fill:${p.grain}}.qmo{fill:${p.bone}}.qp{fill:${p.pit}}.qa{fill:${p.amber}}` +
+  `.qbo{fill:${p.pit}}.qbh{fill:${PALETTE.moonlit.bone}}.qbm{fill:${PALETTE.night.bone}}.qbs{fill:${PALETTE.night.grain}}.qbk{fill:${p.pit}}`
 const PIXEL_NIGHT =
   `${pixelCss(PALETTE.night)}.qst{fill:${PALETTE.night.bone}}.qz{fill:${PALETTE.night.pit};fill-opacity:.8}` +
   `.qsh{fill:${PALETTE.night.pit};fill-opacity:.4}.qlip{fill:${PALETTE.night.grain};fill-opacity:.45}`
@@ -73,21 +53,7 @@ const PIXEL_MOONLIT =
   `${pixelCss(PALETTE.moonlit)}.qst{fill-opacity:0}.qz{fill:${PALETTE.moonlit.far};fill-opacity:.55}` +
   `.qsh{fill:${PALETTE.moonlit.pit};fill-opacity:.2}.qlip{fill:${PALETTE.moonlit.bone};fill-opacity:.6}`
 
-const STYLE =
-  `<style>${css(PALETTE.night)}${sceneCss(PALETTE.night)}${PIXEL_NIGHT}` +
-  `.glow{opacity:.1}.rip{opacity:.18}.dot{opacity:.22}.sh{opacity:.42}` +
-  `.lit{opacity:.9}.f{fill:url(#fd-vol)}` +
-  `.spoil{opacity:.5}.cap{opacity:.25}.clump{opacity:.3}.tool{opacity:.7}.blade{opacity:.6}` +
-  `@media (prefers-color-scheme: light){${css(PALETTE.moonlit)}${sceneCss(PALETTE.moonlit)}${PIXEL_MOONLIT}` +
-  `.lit{opacity:0}.f{fill:url(#fd-vol)}.glow{opacity:.2}` +
-  `.rip{opacity:.3}.dot{opacity:.28}.sh{opacity:.26}.cap{opacity:.35}.clump{opacity:.4}}</style>`
-
-const r1 = (n: number): string => (Math.round(n * 10) / 10).toString()
-
-/** The sand's grain, for the mound under the dig. */
-const SAND =
-  '<pattern id="fd-sand" width="23" height="17" patternUnits="userSpaceOnUse">' +
-  '<circle class="dot" cx="4" cy="5" r="1"/><circle class="dot" cx="15" cy="2" r=".8"/><circle class="dot" cx="11" cy="12" r="1.1"/></pattern>'
+const STYLE = `<style>${PIXEL_NIGHT}@media (prefers-color-scheme: light){${PIXEL_MOONLIT}}</style>`
 
 /** A dune's crest: its height in logical pixels at each column, two waves so no two crests repeat. */
 const crest =
@@ -169,88 +135,195 @@ const GROUND = (() => {
   )
 })()
 
+/** Tile size of the pixel dig grid, in logical pixels. */
+const TILE = 4
+
 /**
- * The whole scene: the dune, and the fossil at the foot of the left side, uncovered by `share` (0 to 1). A `found`
- * fossil lies whole on the sand with a faint glow. The dig sits in its own frame pinned to the lower left, away from the
- * conversation's column and the prompt box: everything of the dig after `<g id="fd-dig">` stays left of x 330.
+ * The whole scene: the pixel dune, and the pixel excavation pit at the foot of the left side, uncovered across LAYERS
+ * layers of pixel sand tiles by `share` (0 to 1). Finished layers clear away completely while the active unfinished
+ * layer dithers at the cut ledge; a `found` fossil lies whole in the open pit with moonlit glints. The dig sits in its
+ * own 400 by 250 pixel frame pinned to the lower left, away from the conversation's column and the prompt box:
+ * everything of the dig after `<g id="fd-dig">` stays left of x 82 (328 px at 1600 wide).
  */
 export function sceneSvg(fossil: Fossil, share: number, found: boolean): string {
-  // The largest drawing is held to the colossal scale, so the widest dig still clears the column and its veil, about
-  // 900 wide with the fade, in a window 1600 wide.
-  const s = Math.min(SCALE[fossil.size] * 1.15, 1.65) * 0.8
-  const w = 200 * s
-  const h = 100 * s
-  const cx = 165
-  const cy = 740
-  const top = cy - h / 2
-  const bottom = cy + h / 2
+  const sprite = spriteFor(fossil.id)
+  const sw = sprite[0]!.length
+  const sh = sprite.length
+  const cx = 41
+  const cy = 198
+  const cols = Math.min(16, Math.max(8, Math.ceil((sw + 8) / TILE)))
+  const rows = Math.min(9, Math.max(5, Math.ceil((sh + 6) / TILE)))
+  const pw = cols * TILE
+  const ph = rows * TILE
+  const px0 = Math.max(5, Math.min(79 - pw, Math.round(cx - pw / 2)))
+  const py0 = Math.round(cy - ph / 2)
+  const px1 = px0 + pw
+  const py1 = py0 + ph
   const shown = found ? 1 : Math.max(0, Math.min(1, share))
-  // At 0 a sliver of bone shows, so the person sees where to dig; at 1 the sand lies below the fossil.
-  const start = top + h * 0.3
-  const sand = start + (bottom + 12 - start) * shown
-  const x0 = cx - w / 2 - 30
-  const x1 = cx + w / 2 + 30
-  const rx = w / 2 + 22
-  const ry = h / 2 + 14
-  // The sand taken out piles up behind the pit's far rim, toward the moon side.
-  const half = 26 + shown * 26
-  const hx = Math.min(x1 - 6 - half, 300)
-  const hb = top - 4
-  const peak = hb - 8 - shown * 46
-  const heap =
-    `<path class="spoil" d="M${r1(hx - half)} ${r1(hb)}Q${r1(hx - half / 3)} ${r1(peak)} ${r1(hx)} ${r1(peak)}Q${r1(hx + half / 3)} ${r1(peak)} ${r1(hx + half)} ${r1(hb)}Z"/>` +
-    `<path class="cap" d="M${r1(hx - half * 0.55)} ${r1(peak + (hb - peak) * 0.35)}Q${r1(hx)} ${r1(peak - 3)} ${r1(hx + half * 0.5)} ${r1(peak + (hb - peak) * 0.3)}Q${r1(hx)} ${r1(peak + 6)} ${r1(hx - half * 0.55)} ${r1(peak + (hb - peak) * 0.35)}Z"/>` +
-    [-0.5, -0.1, 0.35, 0.7]
-      .map((t, i) => `<ellipse class="clump" cx="${r1(hx + half * t)}" cy="${r1(hb - 5 - (i % 2) * 6 * shown)}" rx="${r1(4 + i)}" ry="3"/>`)
-      .join('') +
-    (shown > 0.25
-      ? `<path class="tool" d="M${r1(hx + half * 0.2)} ${r1(peak + 10)}L${r1(hx + half * 0.45)} ${r1(peak - 34)}"/>` +
-        `<path class="blade" d="M${r1(hx + half * 0.12)} ${r1(peak + 6)}L${r1(hx + half * 0.32)} ${r1(peak + 18)}L${r1(hx + half * 0.24)} ${r1(peak + 26)}L${r1(hx + half * 0.06)} ${r1(peak + 14)}Z"/>`
-      : '')
-  // The pit's walls show the layers the dig cut through, clearer as it goes down.
-  const strata = [0.18, 0.36, 0.52, 0.7, 0.86]
-    .map((t, i) => {
-      const y = top - ry + 14 + (h + 2 * ry - 14) * t * 0.6
-      return `<path class="st s${(i % 3) + 1}" stroke-width="${3 + (i % 2) * 3}" opacity="${r1(0.12 + shown * 0.3)}" d="M${r1(cx - rx)} ${r1(y)}Q${r1(cx)} ${r1(y + 8 - i * 3)} ${r1(cx + rx)} ${r1(y - 4)}"/>`
-    })
-    .join('')
-  const grains = [0.12, 0.3, 0.47, 0.66, 0.84]
-    .map((t, i) => `<circle class="grain" cx="${r1(x0 + (x1 - x0) * t)}" cy="${r1(sand - 3 - (i % 2) * 4)}" r="2.2"/>`)
-    .join('')
-  const marks = [0.22, 0.58]
-    .map(t => `<path class="rip" d="M${r1(x0 + (x1 - x0) * t)} ${r1(sand + 22)}Q${r1(x0 + (x1 - x0) * (t + 0.06))} ${r1(sand + 17)} ${r1(x0 + (x1 - x0) * (t + 0.12))} ${r1(sand + 22)}"/>`)
-    .join('')
-  const at = (dx: number, dy: number): string => `translate(${r1(cx - w / 2 + dx)} ${r1(top + dy)}) scale(${r1(s)})`
-  // The mound's crest passes about 12 above the pit's far rim (top - 8), so the rim never rises over its edge.
-  const mound = `M0 1000V${r1(top + 10)}Q${r1(cx)} ${r1(top - 65)} ${r1(x1 + 120)} ${r1(top + 40)}Q${r1(x1 + 260)} ${r1(top + 90)} ${r1(x1 + 320)} 1000Z`
-  const dig =
-    // The drawing is written once and used three times; its lighting lives here, ahead of the dig it is measured by.
-    `<defs><g id="fd-art">${fossil.art}</g>${VOLUME}${SURFACE}${SAND}</defs>` +
-    `<path class="near" d="${mound}"/><path fill="url(#fd-sand)" d="${mound}"/>` +
-    '<g id="fd-dig">' +
-    `<clipPath id="fd-pit"><ellipse cx="${cx}" cy="${r1(cy + 6)}" rx="${r1(rx)}" ry="${r1(ry)}"/></clipPath>` +
-    heap +
-    (shown > 0
-      ? `<ellipse class="pit" cx="${cx}" cy="${r1(cy + 6)}" rx="${r1(rx)}" ry="${r1(ry)}" opacity="${r1(0.15 + shown * 0.35)}"/>` +
-        `<g clip-path="url(#fd-pit)">${strata}</g>`
-      : '') +
-    (found ? `<ellipse class="glow" cx="${cx}" cy="${cy}" rx="${r1(w / 2 + 30)}" ry="${r1(h / 2 + 16)}"/>` : '') +
-    // The moon stands to the upper right: the bone's soft shadow falls down and left, a moonlit silhouette just under
-    // the bone shows only along its moonward edges, and the bone itself is lit in relief.
-    `<g class="sh" transform="${at(-3, 4)}"><use href="#fd-art" filter="url(#fd-shade)"/></g>` +
-    `<g class="lit" transform="${at(1.2, -1.6)}"><use href="#fd-art" filter="url(#fd-moon)"/></g>` +
-    `<g transform="${at(0, 0)}"><use href="#fd-art" filter="url(#fd-relief)"/></g>` +
-    `<path class="near" d="M${r1(x0)} ${r1(sand)}Q${r1(x0 + (x1 - x0) / 4)} ${r1(sand - 8)} ${r1((x0 + x1) / 2)} ${r1(sand)}T${r1(x1)} ${r1(sand)}V1000H${r1(x0)}Z"/>` +
-    grains +
-    marks +
-    '</g>'
+
+  // Organic squircle footprint for the excavation pit so the rim hugs the sprite cleanly.
+  const inPit = (x: number, y: number, pad = 0): boolean => {
+    const rx = (x - (px0 + pw / 2 - 0.5)) / (pw / 2 + pad)
+    const ry = (y - (py0 + ph / 2 - 0.5)) / (ph / 2 + pad)
+    return Math.abs(rx) ** 3 + Math.abs(ry) ** 3 <= 1
+  }
+
+  // The mound under the dig sits ahead of `<g id="fd-dig">` so it blends into the near dune while the dig stays bounded.
+  const moundTop = (x: number): number => Math.round(py0 - 8 + ((x - cx) / 54) ** 2 * 28)
+  const moundEnd = Math.min(FRAME.w, px1 + 32)
+  const mound =
+    `<path class="qn" d="${band(0, moundEnd, moundTop, () => FRAME.h)}"/>` +
+    `<path class="qlip" d="${band(cx, moundEnd, moundTop, x => moundTop(x) + 1)}"/>`
+
+  // Compact stepped pit floor path.
+  const pitCols: [number, number, number][] = []
+  for (let x = px0 - 1; x <= px1; x++) {
+    let top = Infinity
+    let bot = -Infinity
+    for (let y = py0 - 1; y <= py1; y++) {
+      if (inPit(x, y, 0.4)) {
+        if (y < top) top = y
+        if (y > bot) bot = y
+      }
+    }
+    if (top <= bot) pitCols.push([x, top, bot + 1])
+  }
+  const pitA = pitCols[0]![0]
+  const pitB = pitCols[pitCols.length - 1]![0] + 1
+  const pitFloor = `<path class="qp" d="${band(pitA, pitB, x => pitCols[x - pitA]![1], x => pitCols[x - pitA]![2])}"/>`
+
+  const dig = new Canvas()
+
+  // The spoil heap piles up behind the pit's upper-right rim as sand is cleared, with a pixel trowel once underway.
+  const heapW = Math.round(9 + shown * 13)
+  const heapH = Math.round(3 + shown * 8)
+  const hx = Math.min(78 - Math.floor(heapW / 2), px1 - 4)
+  const hb = py0 - 3
+  for (let dy = 0; dy < heapH; dy++) {
+    const span = Math.round((heapW / 2) * (1 - dy / (heapH + 1)))
+    for (let dx = -span; dx <= span; dx++) {
+      const x = hx + dx
+      const y = hb - dy
+      if (x < 2 || x > 80) continue
+      dig.set(x, y, dy === heapH - 1 ? 'g@.5' : dx === span ? 'g@.45' : dx > 0 ? 'n' : 'm')
+    }
+  }
+  if (shown > 0.1) {
+    dig.set(Math.max(2, hx - 2), hb, 'a@.75')
+    dig.set(Math.min(80, hx + 2), hb - 1, 'a@.65')
+  }
+  if (shown > 0.25) {
+    const tx = Math.min(76, hx + 2)
+    const ty = hb - heapH + 1
+    for (let i = 0; i < 6; i++) dig.set(tx + Math.floor(i / 2), ty - i, i === 5 ? 'mo@.85' : 'a@.85')
+    dig.set(tx - 1, ty + 1, 'g@.85')
+    dig.set(tx, ty + 1, 'mo@.75')
+    dig.set(tx - 1, ty + 2, 'g@.65')
+  }
+
+  // Pit rim: shaded far wall away from the moon, moonlit lower-left edge facing it.
+  for (let y = py0 - 3; y <= py1 + 2; y++) {
+    for (let x = px0 - 3; x <= px1 + 2; x++) {
+      if (inPit(x, y, 0.4)) {
+        if (!inPit(x + 1, y - 1, 0.4)) dig.set(x, y, 'p')
+        else if (found && (!inPit(x - 1, y, 0.4) || !inPit(x + 1, y, 0.4) || !inPit(x, y - 1, 0.4) || !inPit(x, y + 1, 0.4))) {
+          dig.set(x, y, 'mo@.25')
+        }
+      } else if (inPit(x, y, 1.7)) {
+        dig.set(x, y, y > cy + 2 || x < cx - 8 ? 'g@.48' : 'f')
+      }
+    }
+  }
+
+  // Four crisp moonlit glints frame a found fossil in the open pit.
+  if (found) {
+    for (const [gx, gy] of [[px0 + 4, py0 + 3], [px1 - 5, py0 + 3], [px0 + 5, py1 - 4], [px1 - 5, py1 - 4]] as const) {
+      dig.set(gx, gy, 'mo@.9')
+      dig.set(gx - 1, gy, 'mo@.3')
+      dig.set(gx + 1, gy, 'mo@.3')
+      dig.set(gx, gy - 1, 'mo@.3')
+      dig.set(gx, gy + 1, 'mo@.3')
+    }
+  }
+
+  // Paint the hand-drawn pixel sprite centered on the pit floor.
+  paint(dig, sprite, px0 + Math.floor((pw - sw) / 2), py0 + Math.floor((ph - sh) / 2))
+
+  // Layer-clearing pixel sand tiles: ordered organically from the moonlit center outward across LAYERS layers.
+  // Completed layers are clear; the unfinished layer dithers away along the excavation ledge.
+  const rng = seq(23)
+  type Tile = { r: number; c: number; score: number; state: 'clear' | 'active' | 'full' }
+  const grid: (Tile | null)[][] = Array.from({ length: rows }, () => Array<Tile | null>(cols).fill(null))
+  const tiles: Tile[] = []
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      if (!inPit(px0 + c * TILE + TILE / 2, py0 + r * TILE + TILE / 2, 0.9)) continue
+      const nx = (c + 0.5) / cols - 0.55
+      const ny = (r + 0.5) / rows - 0.44
+      const t: Tile = { r, c, score: Math.hypot(nx * 1.15, ny) + rng() * 0.2, state: 'full' }
+      tiles.push(t)
+      grid[r]![c] = t
+    }
+  }
+  tiles.sort((a, b) => a.score - b.score)
+  const total = tiles.length
+  const fullLayers = found ? LAYERS : Math.floor(shown * LAYERS)
+  const layerFrac = found ? 0 : shown * LAYERS - fullLayers
+  // At 0 a center tile is brushed open so a sliver of bone shows where to dig.
+  const clearedFull = found ? total : Math.max(1, Math.floor((fullLayers / LAYERS) * total))
+  const activeEnd = found ? total : Math.max(clearedFull, Math.floor(((fullLayers + 1) / LAYERS) * total))
+
+  tiles.forEach((t, idx) => {
+    if (idx < clearedFull) t.state = 'clear'
+    else if (idx < activeEnd && layerFrac > 0) t.state = 'active'
+  })
+
+  const isSand = (r: number, c: number): boolean => {
+    if (r < 0 || r >= rows || c < 0 || c >= cols) return true
+    const t = grid[r]![c]
+    return !t || t.state === 'full'
+  }
+
+  for (const t of tiles) {
+    if (t.state === 'clear') continue
+    const x0 = px0 + t.c * TILE
+    const y0 = py0 + t.r * TILE
+    const openTop = !isSand(t.r - 1, t.c)
+    const openBot = !isSand(t.r + 1, t.c)
+    const openLeft = !isSand(t.r, t.c - 1)
+    const openRight = !isSand(t.r, t.c + 1)
+    for (let dy = 0; dy < TILE; dy++) {
+      for (let dx = 0; dx < TILE; dx++) {
+        const x = x0 + dx
+        const y = y0 + dy
+        if (!inPit(x, y, 0.4)) continue
+        if (t.state === 'active') {
+          if (layerFrac >= 0.66) {
+            if ((x + y) % 2 !== 0 || x % 2 !== 0) continue
+            dig.set(x, y, 'g@.4')
+            continue
+          }
+          if (layerFrac >= 0.33 && (x + y) % 2 !== 0) continue
+        }
+        // Exposed cut ledges catch moonlight on top/right rims and cast shadow on bottom/left cut faces.
+        let ink = 'n'
+        if ((openBot && dy === TILE - 1) || (openLeft && dx === 0)) ink = 'f'
+        else if ((openTop && dy === 0) || (openRight && dx === TILE - 1)) ink = 'g@.48'
+        else if (((x * 19) ^ (y * 43)) % 37 === 0) ink = 'g@.3'
+        else if ((t.r * 7 + t.c * 13) % 17 === 0 && dx === 1 && dy === 2) ink = 'a@.45'
+        else if (((x * 37) ^ (y * 17)) % 23 === 0) ink = 'm'
+        dig.set(x, y, ink)
+      }
+    }
+  }
+
   return (
-    // Two frames side by side in the window's own box: the dune is cropped to fill it, while the dig keeps its scale
-    // and stays pinned to the lower left. Nested in a cropped frame, the dig was cut off in a window narrower than 16:10.
+    // Two 400 by 250 pixel frames side by side in the window's box: the dune is cropped to fill it, while the dig keeps
+    // its scale and stays pinned to the lower left so it clears the conversation column in every window shape.
     '<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">' +
     STYLE +
     GROUND +
-    `<svg width="100%" height="100%" viewBox="0 0 1600 1000" preserveAspectRatio="xMinYMax meet">${dig}</svg>` +
+    `<svg width="100%" height="100%" viewBox="0 0 ${FRAME.w} ${FRAME.h}" preserveAspectRatio="xMinYMax meet" shape-rendering="crispEdges">${mound}<g id="fd-dig">${pitFloor}${dig.svg('q')}</g></svg>` +
     '</svg>'
   )
 }

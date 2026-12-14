@@ -12,6 +12,8 @@ export const BURY_MS = 8 * 60 * 60_000
 export const MAX_PER_EDIT = 40
 /** The backdrop redraws when the uncovered share crosses one of this many steps. */
 export const STEPS = 40
+/** A part is uncovered in this many layers; finished layers stay when the sand comes back. */
+export const LAYERS = 10
 
 /** How many characters one edit in the prompt box digs: what was typed or pasted in, capped. */
 export const charsOf = (inputText: string): number => Math.min([...inputText].length, MAX_PER_EDIT)
@@ -164,11 +166,15 @@ export const needOf = (d: Dig): number => (partOf(d.fossil) ? NEED[partOf(d.foss
 
 /**
  * How many characters still uncover the fossil at `now`: after GRACE_MS without typing the sand covers it again at an
- * even pace, a whole fossil in BURY_MS, down to 0.
+ * even pace, a whole fossil in BURY_MS. A part is uncovered in LAYERS layers and finished layers stay; a 0.1.0 fossil
+ * keeps the old rule down to 0.
  */
 export function uncoveredAt(d: Dig, now: number): number {
+  const need = needOf(d)
   const idle = Math.max(0, now - d.lastTypedAt - GRACE_MS)
-  return Math.max(0, d.uncovered - (idle * needOf(d)) / BURY_MS)
+  const layer = need / LAYERS
+  const floor = partOf(d.fossil) ? Math.floor((d.uncovered * LAYERS) / need + 1e-9) * layer : 0
+  return Math.max(floor, d.uncovered - (idle * need) / BURY_MS)
 }
 
 /** The uncovered share at `now` with `pending` characters not yet stored, 0 to 1. */
