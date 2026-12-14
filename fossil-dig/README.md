@@ -1,41 +1,35 @@
 # fossil-dig
 
-![Preview of fossil-dig: the pixel-art collection pane in light mode and the night dune dig behind a sample conversation in dark mode](../assets/fossil-dig.png)
+![Preview of fossil-dig: interactive Dig tab in light mode on the left, and the Museum gallery, trophy case, and top-down museum and excavation trench backdrop in dark mode on the right](../assets/fossil-dig.png)
 
-*Collection pane in light mode with sample data; night dune dig in dark mode.*
+*Interactive Dig tab in light mode; Museum gallery, trophy case, and live top-down backdrop in dark mode.*
 
-A pixel-art dig site behind the conversation in the Claude desktop app. A part of a prehistoric creature lies buried in a night dune, and what you type in the prompt box uncovers it layer by layer. Bigger parts take longer, rarer creatures turn up less often, and some are strange. Each part you uncover joins your collection.
+A pixel-art fossil expedition and museum game built into Claude Code. As you write prompts, your typing earns dig strokes and uncovers buried prehistoric creature parts in a top-down excavation site behind the conversation. Open the panel to dig through layered 6×5 pits, upgrade your tools, unlock deeper biome sites, assemble complete skeletons, and curate a two-floor museum that earns ticket coins while you work.
 
 ## How it plays
 
-- **Type as usual.** Every character you type or paste into the prompt box moves sand off the part, at most 40 characters for one paste.
-- **Creatures in parts.** 10 creatures, 51 parts, from a trilobite's head to a sauropod's neck and a Jurassic rubber duck's squeaker. Your collection shows which parts of each creature you have and which are missing.
-- **Trophy case.** Once you own every part of a creature, an Assemble button in your collection puts it in your trophy case, drawn as one skeleton, and the dune shows it for a moment. Assembling keeps the parts; duplicates raise its grade from bronze to silver and gold.
-- **Condition and amber morphs.** Every part you uncover comes out cracked, sound or, now and then, pristine, and a few are amber morphs, drawn in amber. Your collection keeps the best condition of each part you own, so duplicates are worth keeping.
-- **Sets.** The ten creatures live in three biomes: seas, plains, and sky and pond. Put every creature of a biome in your case and its set is complete, at the lowest grade among them.
-- **The museum.** Once your case is gold, the dune goes on burying the parts your museum still lacks: a pristine copy of every part, and an amber morph of every creature, 61 places in all. It is a long way after gold.
-- **Size sets the effort.** A small part takes about 200 characters, a medium one 500, a large one 1,200 and a colossal one 2,500.
-- **Rarity.** Common, rare, epic, legendary and absurd. Parts your collection still needs turn up more often, and a new collection starts with the trilobite.
-- **The sand comes back.** Each part is uncovered in 10 layers. After 10 minutes without typing, the sand slowly covers the active unfinished layer again, while every completed layer stays. The parts in your collection stay.
-- **One find per session.** Each session uncovers at most one part. Once it has its find, the dune keeps showing it and that session digs no more; a new session (or `/clear`) picks up the dig where it was.
-- **It keeps.** Your dig and your collection carry over between sessions and conversations, and two windows typing at once both count.
+- **Type as usual to earn strokes.** Every 20 characters you type or paste into the prompt box banks a dig stroke (up to 200 banked, starting with 12; at most 40 characters per paste). Only character counts are tracked—what you write is never kept.
+- **Interactive 6×5 excavation pits (`Dig` tab).** Spend strokes to dig through sand, clay, and rock strata (depths 1–5) to expose buried creature parts and hidden coin pockets. Switch between your **shovel** (wide clearing in soft sand and clay) and **pickaxe** (heavy rock breaker in deep limestone and bedrock).
+- **Three tiered dig sites (`Gear` tab).** Start in the **Coastal shallows** (seas creatures), then use coins to unlock **Amber cliffs** (sky and pond) and the **Badlands quarry** (deep plains giants) for rarer fossils and higher coin multipliers. Upgrade both your shovel and pickaxe across four tiers.
+- **10 creatures, 51 parts.** From a trilobite's head to a sauropod's neck and a Jurassic rubber duck's squeaker. Once you own every part of a creature, press **Assemble** to build its full pixel-art skeleton without consuming parts. Duplicates raise each trophy's grade from **Bronze** to **Silver** and **Gold**.
+- **Two-floor museum (`Museum` tab).** Mount assembled skeletons on pedestals in the **Ground hall** (4 pedestals) and unlock the **Upper gallery** (6 more pedestals, 10 total) so all ten creatures can stand on display together. Visitors arrive and generate hourly ticket coins—mount every creature of a biome together for a **+25% set bonus**.
+- **Conditions, amber morphs, and the 61-slot archive.** Every part you uncover comes out cracked, sound, or pristine, with a rare chance of an amber morph. Your collection always keeps your best condition and morph per part; after reaching a Gold case, drops focus on the pristine parts and amber morphs your archive still lacks.
+- **Background dig and carryover.** Alongside the interactive pit, a shared background dig slowly uncovers one part per session across 10 layers (completed layers never fill back in, and `/clear` starts a fresh dig). Everything carries over safely across sessions and multiple open windows.
 
-Only the number of characters you type counts. What you write is never kept.
+## Coming from 0.1.0 or 0.2.0
 
-## Coming from 0.1.0
-
-Nothing you found is lost. Eleven of the 24 first-season fossils are now creature parts, with their counts: a trilobite is a trilobite's body, a raptor skull a raptor's skull, a sauropod its neck. The other 13 stay in your saved collection but are no longer shown or buried. A fossil you were digging is finished as before, and the next dig is a part.
+Nothing you found is lost. All saved parts, trophies, and first-season counts carry over automatically: eleven of the 24 original 0.1.0 fossils count directly as creature parts, prior dig progress converts into banked strokes, existing trophies auto-mount into your museum (unlocking the Upper gallery automatically if you already have more than four), and retroactive coins credit your past finds.
 
 ## Use
 
-- `/fossils` (alias `/fosiles`) opens your pixel-art collection in a pane: your trophy case first, then your sets and the museum, then the creatures in progress, the ones ready to assemble leading. Press a creature’s name to see its parts found and missing, and the condition of each.
-- `/fossils off` hides the dune and brings back the app's own look; your dig goes on. `/fossils on` brings the dune back.
+- Press **Fossils** in the footer bar or run `/fossils` (alias `/fosiles`) to open the interactive **Dig · Museum · Gear** panel.
+- `/fossils off` hides the desktop backdrop and restores the app's own look while your dig continues; `/fossils on` brings the backdrop back.
 
-The dune shows in the desktop app, in dark mode by night and in light mode by moonlight. In the terminal the dig is a line under the prompt.
+The top-down museum courtyard and excavation trench sit along the margins of the desktop app in both dark and light mode, staying clear of the sidebar and conversation column. In the terminal, the pane adapts to text controls and the dig shows as a status line under the prompt.
 
 ## Install
 
-```
+```text
 /plugin install fossil-dig@mod-works
 ```
 
