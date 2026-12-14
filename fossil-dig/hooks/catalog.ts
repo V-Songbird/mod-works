@@ -2,7 +2,7 @@
 // The 24 fossils of 0.1.0 stay as LEGACY: a 0.1.0 dig still ends in one, eleven of them count as parts, and the others
 // stay in the 0.1.0 collection. Every fossil is drawn from its hand-drawn pixel sprite in art.ts. Ids never change once
 // released: a stored count is found by its id.
-import type { Rarity, Size } from '../types'
+import type { Condition, Rarity, SiteId, Size, ToolId } from '../types'
 
 /** Anything that can lie in the dune: a part, an assembled creature, or a 0.1.0 fossil. */
 export type Fossil = { id: string; size: Size; rarity: Rarity; en: string; es: string }
@@ -175,3 +175,128 @@ export const partOf = (id: string): Part | undefined => PART_BY_ID.get(id)
 export const legacyOf = (id: string): Fossil | undefined => LEGACY_BY_ID.get(id)
 /** What a stored dig names: a part, or a 0.1.0 fossil. */
 export const buriedOf = (id: string): Fossil | undefined => PART_BY_ID.get(id) ?? LEGACY_BY_ID.get(id)
+
+/** Depth at or above which a tile is rock strata (limestone, shale, bedrock) rather than soft sand/clay. */
+export const ROCK_LAYER = 3
+/** Maximum upgrade level for shovel and pickaxe tools. */
+export const MAX_TOOL_LEVEL = 4
+
+export type ToolOffset = readonly [dc: number, dr: number]
+
+/** One upgrade tier of an excavation tool: its hit footprint, soft/rock power, and coin cost. */
+export type ToolTier = {
+  level: number
+  cost: number
+  en: string
+  es: string
+  /** Relative `[dc, dr]` offsets from the struck tile; `[0, 0]` is always first. */
+  pattern: readonly ToolOffset[]
+  /** Layers removed from soft strata (`depth < ROCK_LAYER`) on the center tile. */
+  softPower: number
+  /** Layers removed from soft strata on non-center splash tiles. */
+  softSplash: number
+  /** Layers removed from rock strata (`depth >= ROCK_LAYER`) on the center tile. */
+  rockPower: number
+  /** Layers removed from rock strata on non-center splash tiles. */
+  rockSplash: number
+}
+
+const CROSS: readonly ToolOffset[] = [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]
+const BOX3: readonly ToolOffset[] = [
+  [0, 0], [-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1],
+]
+
+/** Shovel tiers: wide clearing on soft sand and clay, single-layer chipping on rock center. */
+export const SHOVEL_TIERS: readonly ToolTier[] = [
+  { level: 1, cost: 0, en: 'Field trowel', es: 'Paleta de campo', pattern: [[0, 0]], softPower: 1, softSplash: 0, rockPower: 1, rockSplash: 0 },
+  { level: 2, cost: 35, en: 'Wide spade', es: 'Pala ancha', pattern: [[0, 0], [-1, 0], [1, 0]], softPower: 2, softSplash: 1, rockPower: 1, rockSplash: 0 },
+  { level: 3, cost: 110, en: 'Cross shovel', es: 'Pala en cruz', pattern: CROSS, softPower: 2, softSplash: 2, rockPower: 1, rockSplash: 0 },
+  { level: 4, cost: 260, en: 'Excavator scoop', es: 'Pala excavadora', pattern: BOX3, softPower: 3, softSplash: 2, rockPower: 1, rockSplash: 0 },
+]
+
+/** Pickaxe tiers: heavy rock-breaking specialist for limestone, shale, and bedrock strata. */
+export const PICKAXE_TIERS: readonly ToolTier[] = [
+  { level: 1, cost: 0, en: 'Iron pick', es: 'Pico de hierro', pattern: [[0, 0]], softPower: 1, softSplash: 0, rockPower: 2, rockSplash: 0 },
+  { level: 2, cost: 40, en: 'Steel mattock', es: 'Zapapico de acero', pattern: [[0, 0]], softPower: 2, softSplash: 0, rockPower: 3, rockSplash: 0 },
+  { level: 3, cost: 125, en: 'Twin-point pick', es: 'Pico doble', pattern: [[0, 0], [0, -1], [0, 1]], softPower: 2, softSplash: 1, rockPower: 3, rockSplash: 2 },
+  { level: 4, cost: 300, en: 'Quarry chisel', es: 'Cincel de cantera', pattern: CROSS, softPower: 3, softSplash: 1, rockPower: 4, rockSplash: 2 },
+]
+
+export const TOOL_TIERS: Readonly<Record<ToolId, readonly ToolTier[]>> = {
+  shovel: SHOVEL_TIERS,
+  pickaxe: PICKAXE_TIERS,
+}
+
+/** The tier entry for `tool` at `level`, clamped safely to `1..MAX_TOOL_LEVEL`. */
+export function toolTierOf(tool: ToolId, level: number): ToolTier {
+  const list = TOOL_TIERS[tool]
+  const idx = Number.isFinite(level) ? Math.min(Math.max(Math.floor(level), 1), list.length) - 1 : 0
+  return list[idx]!
+}
+
+/** A tiered excavation site tied to one biome of the catalog. */
+export type Site = {
+  id: SiteId
+  tier: 1 | 2 | 3
+  en: string
+  es: string
+  unlockCost: number
+  /** Minimum and maximum initial tile depth (1..5) generated in this site's pits. */
+  minDepth: number
+  maxDepth: number
+  /** Multiplier applied to excavation bounties and buried coin pockets at this site. */
+  coinScale: number
+  /** Creature ids buried at this site, matching its biome in BIOMES. */
+  creatures: readonly string[]
+}
+
+/** Three tiered excavation sites partitioning all 10 creatures and 51 parts. */
+export const SITES: readonly Site[] = [
+  { id: 'sea', tier: 1, en: 'Coastal shallows', es: 'Costas someras', unlockCost: 0, minDepth: 1, maxDepth: 3, coinScale: 1, creatures: ['trilobite', 'fish', 'sea-scorpion', 'ichthyosaur'] },
+  { id: 'sky', tier: 2, en: 'Amber cliffs', es: 'Acantilados de ámbar', unlockCost: 60, minDepth: 2, maxDepth: 4, coinScale: 1.5, creatures: ['pterosaur', 'rubber-duck'] },
+  { id: 'land', tier: 3, en: 'Badlands quarry', es: 'Cantera árida', unlockCost: 180, minDepth: 2, maxDepth: 5, coinScale: 2, creatures: ['raptor', 'tyrannosaur', 'sauropod', 'mammoth'] },
+]
+
+export const SITE_IDS: readonly SiteId[] = SITES.map(s => s.id)
+const SITE_BY_ID = new Map<string, Site>(SITES.map(s => [s.id, s]))
+const SITE_BY_CREATURE = new Map<string, Site>(SITES.flatMap(s => s.creatures.map(c => [c, s] as const)))
+
+export const siteOf = (id: string): Site | undefined => SITE_BY_ID.get(id)
+export const siteForCreature = (creatureId: string): Site | undefined => SITE_BY_CREATURE.get(creatureId)
+
+/** One floor of the two-floor museum: its pedestal count, pedestal array offset, and unlock cost. */
+export type MuseumFloor = {
+  index: number
+  id: 'ground' | 'upper'
+  en: string
+  es: string
+  slots: number
+  offset: number
+  unlockCost: number
+}
+
+/** Two museum floors holding 10 pedestals total (4 ground + 6 upper), matching all 10 creatures. */
+export const MUSEUM_FLOORS: readonly MuseumFloor[] = [
+  { index: 0, id: 'ground', en: 'Ground hall', es: 'Planta baja', slots: 4, offset: 0, unlockCost: 0 },
+  { index: 1, id: 'upper', en: 'Upper gallery', es: 'Galería alta', slots: 6, offset: 4, unlockCost: 120 },
+]
+
+export const TOTAL_PEDESTALS = MUSEUM_FLOORS.reduce((n, f) => n + f.slots, 0)
+
+/** Base coin bounty awarded when uncovering a fossil of each rarity. */
+export const BOUNTY_BASE: Record<Rarity, number> = { common: 6, rare: 12, epic: 20, legendary: 32, absurd: 24 }
+/** Multiplier on the base bounty by specimen condition. */
+export const CONDITION_BONUS: Record<Condition, number> = { cracked: 1, sound: 1.5, pristine: 2 }
+/** Extra coins awarded when an uncovered copy is the amber morph. */
+export const MORPH_BOUNTY = 12
+
+/** Base museum admission yield (coins per hour) for a Bronze-grade mounted creature by rarity. */
+export const MUSEUM_RATE_BASE: Record<Rarity, number> = { common: 4, rare: 8, epic: 14, legendary: 22, absurd: 16 }
+/** Multiplier on museum yield by creature grade (0 unassembled, 1 Bronze, 2 Silver, 3 Gold). */
+export const GRADE_RATE_SCALE: readonly number[] = [0, 1, 1.5, 2]
+/** Extra coins per hour per pristine part owned for a mounted creature. */
+export const PRISTINE_RATE_BONUS = 1
+/** Extra coins per hour when a mounted creature has an amber morph copy. */
+export const MORPH_RATE_BONUS = 6
+/** Curatorial set bonus (+25%) applied to each mounted creature whose entire biome set is on display. */
+export const BIOME_SET_BONUS = 0.25

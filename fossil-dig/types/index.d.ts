@@ -45,6 +45,62 @@ export type Variant = { condition: Condition; isMorph: boolean }
  */
 export type View = { dig: Dig; parts: Collection; shelf: Collection }
 
+/** Excavation tool used on the top-down layered dig grid. */
+export type ToolId = 'shovel' | 'pickaxe'
+
+/** Tiered excavation site, one per biome in the catalog. */
+export type SiteId = 'sea' | 'sky' | 'land'
+
+/** Active tab of the interactive excavation and museum pane. */
+export type PaneTab = 'dig' | 'museum' | 'gear'
+
+/** A buried coin pocket inside a non-fossil cell of a dig grid. */
+export type DigBonus = { cell: number; coins: number; claimed: boolean }
+
+/** Bounding box and tile indices occupied by the buried fossil on a 6x5 dig grid. */
+export type DigFootprint = { x: number; y: number; w: number; h: number; cells: number[] }
+
+/**
+ * The top-down layered excavation grid, stored under `expedition`: a 6x5 matrix of remaining terrain depths
+ * (`0` cleared to pit floor, `1..5` increasingly dense strata), initial depths for exact progress calculation,
+ * the buried fossil footprint, deterministic coin pockets, and stroke telemetry.
+ */
+export type DigGrid = {
+  site: SiteId
+  fossil: string
+  seed: number
+  cols: number
+  rows: number
+  tiles: number[]
+  initial: number[]
+  footprint: DigFootprint
+  bonuses: DigBonus[]
+  strokesUsed: number
+  startedAt: number
+}
+
+/**
+ * Persistent expedition and museum economy state, stored under `economy`: coins, coding-earned dig strokes and
+ * character carry, active tool and upgrade levels, unlocked biome sites, two-floor museum unlock and pedestal
+ * mounts (`null` when empty; slots 0..3 are Floor 1, slots 4..9 are Floor 2), and bounded museum accrual.
+ */
+export type EconomyState = {
+  version: 1
+  coins: number
+  strokes: number
+  charge: number
+  tool: ToolId
+  shovel: number
+  pickaxe: number
+  site: SiteId
+  unlockedSites: SiteId[]
+  floors: number
+  pedestals: (string | null)[]
+  lastCollectedAt: number
+  coinCarry: number
+  expeditionsDone: number
+}
+
 declare module 'claude-code' {
   interface PluginState {
     'fossil-dig': {
@@ -78,6 +134,16 @@ declare module 'claude-code' {
       isCaseOpen: boolean
       /** Whether the pane lists the creatures not found yet one by one. */
       isUnfoundOpen: boolean
+      /** Persistent museum economy, tool upgrades, unlocked sites, and coding-earned strokes. */
+      economy: Shaped<EconomyState>
+      /** Active top-down 6x5 layered excavation grid. */
+      expedition: Shaped<DigGrid>
+      /** Active tab of the interactive pane (`dig`, `museum`, `gear`). */
+      tab: PaneTab
+      /** Active museum floor shown in the pane (`0` Ground hall, `1` Upper gallery). */
+      museumFloor: number
+      /** Selected pedestal index for mounting or storehouse swapping, or `-1` when none. */
+      selectedPedestal: number
     }
   }
 }
