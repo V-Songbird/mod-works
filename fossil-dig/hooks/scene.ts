@@ -1,7 +1,8 @@
 // The night dune behind the conversation, and the small drawings in the collection. Every color of both is in PALETTE:
 // the detail (sky depth, ripples, dig tiles, spoil heap, moonlight) is drawn from those colors at an opacity.
 import { spriteFor } from './art'
-import type { Fossil } from './catalog'
+import { PARTS_BY_CREATURE } from './catalog'
+import type { Creature, Fossil } from './catalog'
 import { LAYERS } from './dig'
 import { band, Canvas, FRAME, paint, seq } from './pixel'
 
@@ -12,31 +13,6 @@ export const PALETTE = {
 } as const
 
 type Palette = (typeof PALETTE)['night'] | (typeof PALETTE)['moonlit']
-
-const css = (p: Palette): string =>
-  `.sky{fill:${p.sky}}.far{fill:${p.far}}.mid{fill:${p.mid}}.near{fill:${p.near}}.pit{fill:${p.pit}}` +
-  `.b,.t{fill:none;stroke:${p.bone};stroke-width:5;stroke-linecap:round;stroke-linejoin:round}.t{stroke-width:3}.f{fill:${p.bone}}` +
-  `.a{fill:${p.amber};opacity:.85}.grain{fill:${p.grain}}.spoil{fill:${p.grain};opacity:.35}.glow{fill:${p.bone}}`
-
-/**
- * The light's colors, for a drawing that is shaded: a bone lit toward the moon at the upper right, the night's grain on
- * its far side (the moonlit grain is as dark as the pit, so the far edge of a bone would sink into it).
- */
-const lightCss = (p: Palette): string =>
-  `.vh{stop-color:${PALETTE.moonlit.bone}}.vm{stop-color:${PALETTE.night.bone}}.vs{stop-color:${PALETTE.night.grain}}` +
-  `.fl-sh{flood-color:${p.pit}}.fl-lit{flood-color:${PALETTE.moonlit.bone}}.lt{lighting-color:${PALETTE.moonlit.bone}}`
-
-/** A bone's volume as a gradient for each filled shape: brightest toward the moon, darkening to the far edge. */
-const VOLUME =
-  '<radialGradient id="fd-vol" cx=".5" cy=".45" r=".72" fx=".68" fy=".24">' +
-  '<stop class="vh" offset="0"/><stop class="vm" offset=".5"/><stop class="vs" offset="1"/></radialGradient>'
-
-/**
- * The bone's soft shadow for collection cards; the dune itself is drawn in pixel art without SVG filters.
- */
-const SHADE =
-  '<filter id="fd-shade" x="-10%" y="-15%" width="120%" height="130%">' +
-  '<feFlood class="fl-sh"/><feComposite in2="SourceAlpha" operator="in"/><feGaussianBlur stdDeviation="3.4"/></filter>'
 
 /**
  * The pixel sky's, dunes', dig's and sprites' inks (`q` and the canvas's class): a tone of the palette, its shades at
@@ -54,6 +30,14 @@ const PIXEL_MOONLIT =
   `.qsh{fill:${PALETTE.moonlit.pit};fill-opacity:.2}.qlip{fill:${PALETTE.moonlit.bone};fill-opacity:.6}`
 
 const STYLE = `<style>${PIXEL_NIGHT}@media (prefers-color-scheme: light){${PIXEL_MOONLIT}}</style>`
+
+/**
+ * Styles for pixel collection chips, cards and trophy plaques: always on night sand so they read the same in light and
+ * dark modes. `.g` fades missing parts in a creature's progress grid; `.mo` recolors a morph chip's bone in amber.
+ */
+const CARD_STYLE =
+  `<style>${pixelCss(PALETTE.night)}.g{opacity:.18}` +
+  `.mo .qbh{fill:${PALETTE.night.amber}}.mo .qbm{fill:${PALETTE.night.amber};fill-opacity:.8}.mo .qbs{fill:${PALETTE.night.amber};fill-opacity:.5}</style>`
 
 /** A dune's crest: its height in logical pixels at each column, two waves so no two crests repeat. */
 const crest =
@@ -328,29 +312,136 @@ export function sceneSvg(fossil: Fossil, share: number, found: boolean): string 
   )
 }
 
+/** Integer 11:6 logical pixel box around a `w` by `h` subject with `pad` pixels of breathing room on every side. */
+function pixelBox(w: number, h: number, pad: number): [number, number] {
+  const minW = w + pad * 2
+  const minH = h + pad * 2
+  const vw = Math.max(minW, Math.ceil((minH * 11) / 6))
+  const vh = Math.max(minH, Math.ceil((vw * 6) / 11))
+  return [vw, vh]
+}
+
 /**
- * A fossil on a small patch of night sand, for the collection: it reads the same in the app's light and dark modes. A
- * `chip` is drawn flat, since shading turns to mud at a few pixels; a card gives the bone its volume and a shadow, with
- * no filter, since the pane draws many at once.
+ * Pixel-stepped specimen tray: a 1-pixel chamfered frame with a moonlit top/right bevel, shaded bottom/left bevel, and
+ * recessed bed. Trophy cards (`!chip`) deepen the bed and add a sand plinth with a moonlit corner glint.
+ */
+function tray(vw: number, vh: number, chip: boolean, isMorph: boolean): string {
+  const rim = chip && isMorph ? 'qa" fill-opacity=".7' : 'qf'
+  const bed = chip ? 'qm' : 'qf'
+  let out =
+    `<rect class="${rim}" x="1" width="${vw - 2}" height="${vh}"/><rect class="${rim}" y="1" width="${vw}" height="${vh - 2}"/>` +
+    `<rect class="qn" x="1" y="1" width="${vw - 2}" height="${vh - 2}"/>` +
+    `<rect class="qg" fill-opacity=".28" x="2" y="1" width="${vw - 3}" height="1"/><rect class="qg" fill-opacity=".2" x="${vw - 2}" y="2" width="1" height="${vh - 3}"/>` +
+    `<rect class="qp" fill-opacity=".45" x="1" y="${vh - 2}" width="${vw - 3}" height="1"/><rect class="qp" fill-opacity=".35" x="1" y="2" width="1" height="${vh - 3}"/>` +
+    `<rect class="${bed}" x="2" y="2" width="${vw - 4}" height="${vh - 4}"/>`
+  if (!chip) {
+    out +=
+      `<rect class="qp" fill-opacity=".5" x="2" y="2" width="${vw - 4}" height="1"/><rect class="qp" fill-opacity=".4" x="2" y="3" width="1" height="${vh - 5}"/>` +
+      `<rect class="qn" fill-opacity=".45" x="2" y="${vh - 5}" width="${vw - 4}" height="3"/>` +
+      `<rect class="qg" fill-opacity=".35" x="3" y="${vh - 5}" width="${vw - 6}" height="1"/>` +
+      `<rect class="qmo" fill-opacity=".45" x="${vw - 5}" y="4" width="1" height="1"/><rect class="qmo" fill-opacity=".22" x="${vw - 6}" y="4" width="1" height="1"/><rect class="qmo" fill-opacity=".22" x="${vw - 5}" y="5" width="1" height="1"/>`
+  }
+  return out
+}
+
+/**
+ * A pixel fossil in a night-sand specimen tray, for the collection: reads the same in light and dark modes with crisp
+ * pixel edges and no SVG filters. A `chip` renders compactly (and recolors amber morphs via `.mo`); a trophy card
+ * (`!chip`) adds a deeper plaque, sand plinth and moonlit corner glint.
  */
 export function artSvg(fossil: Fossil, chip = false, isMorph = false): string {
-  const p = PALETTE.night
+  const sprite = spriteFor(fossil.id)
+  const sw = sprite[0]!.length
+  const sh = sprite.length
+  const [vw, vh] = pixelBox(sw, sh, chip ? 4 : 6)
+  const ox = Math.floor((vw - sw) / 2)
+  const oy = chip ? Math.floor((vh - sh) / 2) : Math.max(3, Math.floor((vh - 3 - sh) / 2))
+  const c = new Canvas(vw, vh)
+  paint(c, sprite, ox, oy)
+  const morph = chip && isMorph
   return (
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 120">' +
-    // `.g` is a part not found yet, drawn faint inside a creature drawn whole; `.mo` is the amber morph, a chip's bone
-    // drawn in the palette's amber.
-    `<style>${css(p)}.g{opacity:.16}` +
-    (chip
-      ? `${isMorph ? `.mo .b,.mo .t{stroke:${p.amber}}.mo .f{fill:${p.amber}}` : ''}</style><rect class="near" width="220" height="120" rx="16"/><g${isMorph ? ' class="mo"' : ''} transform="translate(10 10)">${fossil.art}</g>`
-      : `${lightCss(p)}.f{fill:url(#fd-vol)}.sh{opacity:.5}</style>` +
-        `<defs><g id="fd-art">${fossil.art}</g>${VOLUME}${SHADE}</defs><rect class="near" width="220" height="120" rx="16"/>` +
-        '<g class="sh" transform="translate(7 13)"><use href="#fd-art" filter="url(#fd-shade)"/></g><use href="#fd-art" transform="translate(10 10)"/>') +
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vw} ${vh}" shape-rendering="crispEdges">` +
+    CARD_STYLE +
+    tray(vw, vh, chip, morph) +
+    (morph ? `<g class="mo">${c.svg('q')}</g>` : c.svg('q')) +
     '</svg>'
   )
 }
 
-/** An empty part slot in the collection: a dashed outline and a "?" in the text's own ink, so it reads in both modes. */
-export const slotSvg = (): string =>
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 120">' +
-  '<rect x="3" y="3" width="214" height="114" rx="16" fill="currentColor" fill-opacity=".04" stroke="currentColor" stroke-opacity=".28" stroke-width="4" stroke-dasharray="12 10"/>' +
-  '<text x="110" y="78" text-anchor="middle" font-size="52" font-family="system-ui,sans-serif" fill="currentColor" fill-opacity=".35">?</text></svg>'
+/**
+ * A creature still being collected: its parts' pixel sprites packed cleanly in centered rows inside one night-sand
+ * tray. Parts that `has` marks unowned are wrapped in `<g class="g">` so they draw faint.
+ */
+export function wholeSvg(creature: Creature, has?: (partId: string) => boolean): string {
+  const ps = PARTS_BY_CREATURE[creature.id] ?? []
+  const sprites = ps.map(p => spriteFor(p.id))
+  const cols = ps.length <= 3 ? ps.length : Math.ceil(ps.length / 2)
+  const rows = Math.ceil(ps.length / cols)
+  const gap = 3
+  const rowList: { indices: number[]; w: number; h: number }[] = []
+  for (let r = 0; r < rows; r++) {
+    const indices: number[] = []
+    let w = 0
+    let h = 0
+    for (let i = r * cols; i < Math.min(ps.length, (r + 1) * cols); i++) {
+      const s = sprites[i]!
+      indices.push(i)
+      w += s[0]!.length + (indices.length > 1 ? gap : 0)
+      h = Math.max(h, s.length)
+    }
+    rowList.push({ indices, w, h })
+  }
+  const gridW = Math.max(...rowList.map(r => r.w))
+  const gridH = rowList.reduce((s, r) => s + r.h, 0) + (rows - 1) * gap
+  const [vw, vh] = pixelBox(gridW, gridH, 3)
+  let y = Math.floor((vh - gridH) / 2)
+  const owned = new Canvas(vw, vh)
+  let missing = ''
+  for (const row of rowList) {
+    let x = Math.floor((vw - row.w) / 2)
+    for (const i of row.indices) {
+      const p = ps[i]!
+      const sprite = sprites[i]!
+      const sy = y + Math.floor((row.h - sprite.length) / 2)
+      if (has && !has(p.id)) {
+        const ghost = new Canvas(vw, vh)
+        paint(ghost, sprite, x, sy)
+        missing += `<g class="g">${ghost.svg('q')}</g>`
+      } else {
+        paint(owned, sprite, x, sy)
+      }
+      x += sprite[0]!.length + gap
+    }
+    y += row.h + gap
+  }
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vw} ${vh}" shape-rendering="crispEdges">` +
+    CARD_STYLE +
+    tray(vw, vh, true, false) +
+    owned.svg('q') +
+    missing +
+    '</svg>'
+  )
+}
+
+const SLOT_SVG = (() => {
+  const w = 36
+  const h = 20
+  const dash = new Canvas(w, h)
+  for (let x = 2; x < w - 2; x++) if (x % 4 < 2) (dash.set(x, 1, 'd'), dash.set(x, h - 2, 'd'))
+  for (let y = 2; y < h - 2; y++) if (y % 4 < 2) (dash.set(1, y, 'd'), dash.set(w - 2, y, 'd'))
+  const q = new Canvas(w, h)
+  const glyph = ['.###.', '#...#', '....#', '..##.', '..#..', '.....', '..#..']
+  glyph.forEach((row, dy) => [...row].forEach((ch, dx) => ch === '#' && q.set(15 + dx, 6 + dy, 'q')))
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges">` +
+    '<style>.sd{fill:currentColor;fill-opacity:.28}.sq{fill:currentColor;fill-opacity:.38}.sb{fill:currentColor;fill-opacity:.04}</style>' +
+    `<rect class="sb" x="2" y="2" width="${w - 4}" height="${h - 4}"/>` +
+    dash.svg('s') +
+    q.svg('s') +
+    '</svg>'
+  )
+})()
+
+/** An empty part slot in the collection: a pixel-dashed outline and pixel "?" in the text's own ink, so it reads in both modes. */
+export const slotSvg = (): string => SLOT_SVG

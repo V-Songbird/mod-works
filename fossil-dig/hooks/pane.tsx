@@ -11,12 +11,41 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
 import type { Collection, Rarity, Trophies, View } from '../types'
-import { assembledOf, BIOMES, CREATURES, PARTS, wholeOf } from './catalog'
+import { assembledOf, BIOMES, CREATURES, PARTS, PARTS_BY_CREATURE } from './catalog'
 import type { Biome, Creature, Fossil, Part } from './catalog'
 import { gradeOf, isSetDone, setGrade } from './dig'
 import type { EN } from './register'
-import { artSvg, slotSvg } from './scene'
+import { artSvg, slotSvg, wholeSvg } from './scene'
 import { MUSEUM_SLOTS, museumFilled, museumOf, specimenOf } from './variants'
+
+/** Memoized static SVGs so re-renders reuse identical pixel markup instead of rebuilding every chip and card. */
+const SLOT_SVG = slotSvg()
+const ART_SVG_CACHE = new Map<string, string>()
+const WHOLE_SVG_CACHE = new Map<string, string>()
+const WHOLE_CACHE_MAX = 128
+
+function memoArtSvg(fossil: Fossil, chip = false, isMorph = false): string {
+  const key = `${fossil.id}|${chip ? 1 : 0}|${chip && isMorph ? 1 : 0}`
+  let cached = ART_SVG_CACHE.get(key)
+  if (cached === undefined) {
+    cached = artSvg(fossil, chip, isMorph)
+    ART_SVG_CACHE.set(key, cached)
+  }
+  return cached
+}
+
+function memoWholeSvg(c: Creature, counts: Collection): string {
+  const ps = PARTS_BY_CREATURE[c.id] ?? []
+  const mask = ps.map(p => (counts[p.id] ? '1' : '0')).join('')
+  const key = `${c.id}|${mask}`
+  let cached = WHOLE_SVG_CACHE.get(key)
+  if (cached === undefined) {
+    if (WHOLE_SVG_CACHE.size >= WHOLE_CACHE_MAX) WHOLE_SVG_CACHE.clear()
+    cached = wholeSvg(c, id => Boolean(counts[id]))
+    WHOLE_SVG_CACHE.set(key, cached)
+  }
+  return cached
+}
 
 /** The theme key each rarity is written in. */
 const RARITY_COLOR: Record<Rarity, 'subtle' | 'suggestion' | 'merged' | 'warning' | 'success'> = {
@@ -62,9 +91,25 @@ export async function drawPane($: EngineInterface, e: { surface: string | null; 
   // The best condition and the morph of every part owned, worked out from the counts, never stored.
   const spec = new Map(PARTS.map(x => [x.id, specimenOf(x.id, counts[x.id])]))
   const museum = museumOf(counts)
-  const partsOf = (id: string) => PARTS.filter(x => x.creature === id)
-  const haveOf = (id: string) => partsOf(id).filter(x => counts[x.id]).length
-  const lastOf = (id: string) => Math.max(-1, ...partsOf(id).map(x => counts[x.id]?.firstFoundAt ?? -1))
+  const partsOf = (id: string): readonly Part[] => PARTS_BY_CREATURE[id] ?? []
+  const haveBy = new Map<string, number>()
+  const lastBy = new Map<string, number>()
+  for (const c of CREATURES) {
+    const ps = partsOf(c.id)
+    let have = 0
+    let last = -1
+    for (const p of ps) {
+      const e = counts[p.id]
+      if (e) {
+        have++
+        if (e.firstFoundAt > last) last = e.firstFoundAt
+      }
+    }
+    haveBy.set(c.id, have)
+    lastBy.set(c.id, last)
+  }
+  const haveOf = (id: string) => haveBy.get(id) ?? 0
+  const lastOf = (id: string) => lastBy.get(id) ?? -1
   const digId = d.had ? '' : (CREATURES.find(c => d.f.id.startsWith(`${c.id}.`))?.id ?? '')
   const isCased = (c: Creature) => t[c.id] !== undefined
   const isReady = (c: Creature) => !isCased(c) && haveOf(c.id) === partsOf(c.id).length
@@ -107,9 +152,9 @@ export async function drawPane($: EngineInterface, e: { surface: string | null; 
   const partSvg = (x: Part, width: number, height: number) => {
     const s = spec.get(x.id)
     return s ? (
-      <ui.Svg key={x.id} source={artSvg(x, true, s.isMorph)} alt={s.isMorph ? `${S.name(x)}, ${S.morph}` : S.name(x)} width={width} height={height} />
+      <ui.Svg key={x.id} source={memoArtSvg(x, true, s.isMorph)} alt={s.isMorph ? `${S.name(x)}, ${S.morph}` : S.name(x)} width={width} height={height} />
     ) : (
-      <ui.Svg key={x.id} source={slotSvg()} alt={S.missingAlt(S.partName(x))} width={width} height={height} />
+      <ui.Svg key={x.id} source={SLOT_SVG} alt={S.missingAlt(S.partName(x))} width={width} height={height} />
     )
   }
 
@@ -153,7 +198,7 @@ export async function drawPane($: EngineInterface, e: { surface: string | null; 
           {name(c)}
           {pill(S.grade[gradeOf(counts, c.id)]!, RARITY_COLOR[c.rarity])}
         </Box>
-        {svg ? <ui.Svg source={artSvg(whole)} alt={S.assembledAlt(S.creature(c))} width={isRail ? 110 : 180} height={isRail ? 60 : 98} /> : null}
+        {svg ? <ui.Svg source={memoArtSvg(whole)} alt={S.assembledAlt(S.creature(c))} width={isRail ? 110 : 180} height={isRail ? 60 : 98} /> : null}
       </Box>
     )
   }
@@ -181,7 +226,7 @@ export async function drawPane($: EngineInterface, e: { surface: string | null; 
           <Text size="footnote" color="subtle" tabular>{inCase ? S.assembledGrade(S.grade[grade]!) : S.partsOf(have.length, ps.length)}</Text>
         </Box>
         {inCase ? (
-          svg ? <ui.Svg source={artSvg(assembledOf(c))} alt={S.assembledAlt(S.creature(c))} width={isRail ? 220 : 300} height={isRail ? 120 : 164} /> : null
+          svg ? <ui.Svg source={memoArtSvg(assembledOf(c))} alt={S.assembledAlt(S.creature(c))} width={isRail ? 220 : 300} height={isRail ? 120 : 164} /> : null
         ) : (
           <Box flexDirection="row" columnGap={1} alignItems="flex-start">
             <Box flexDirection="row" flexWrap="wrap" columnGap={term ? 1 : 0.6} rowGap="xs" flexGrow={1} width={0}>
@@ -194,7 +239,7 @@ export async function drawPane($: EngineInterface, e: { surface: string | null; 
               ))}
             </Box>
             {svg && !isRail ? (
-              <ui.Svg source={artSvg(wholeOf(c, id => Boolean(counts[id])))} alt={S.partsAlt(S.creature(c), have.length, ps.length)} width={110} height={60} />
+              <ui.Svg source={memoWholeSvg(c, counts)} alt={S.partsAlt(S.creature(c), have.length, ps.length)} width={110} height={60} />
             ) : null}
           </Box>
         )}
