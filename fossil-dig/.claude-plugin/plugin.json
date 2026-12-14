@@ -1,7 +1,7 @@
 {
   "name": "fossil-dig",
-  "version": "0.2.0",
-  "description": "A night dune behind the conversation in the desktop app: what you type uncovers a buried part of a creature, bigger parts take longer, rarer creatures turn up less often, and /fossils opens your collection. The dig keeps across sessions and the sand slowly covers it again while you are away.",
+  "version": "0.3.0",
+  "description": "A pixel-art fossil expedition and museum game behind the conversation in the desktop app: what you type earns dig strokes and uncovers buried creature parts; press Fossils or run /fossils to dig 6x5 pits, upgrade tools, unlock biome sites, assemble skeletons, and curate a two-floor museum.",
   "author": { "name": "Songbird" },
   "license": "MIT",
   "keywords": ["theme", "backdrop", "game", "collection", "mod", "claude-code"],

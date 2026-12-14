@@ -51,9 +51,9 @@ A theme for the Claude desktop app. A loom hangs behind the conversation and wea
 
 ### fossil-dig: dig up fossils as you type
 
-A pixel-art dig game behind the conversation in the Claude desktop app. A part of a prehistoric creature lies buried in a night dune, and what you type uncovers it layer by layer; assemble complete skeletons for your trophy case, chase amber morphs, and fill the museum. `/fossils` opens your collection. The dig carries over between sessions, and the sand slowly covers the active layer while you are away.
+A pixel-art fossil expedition and museum game behind the conversation in the Claude desktop app. What you type earns dig strokes and uncovers buried prehistoric creature parts in a top-down excavation site; press **Fossils** or run `/fossils` to dig layered 6×5 pits, upgrade your shovel and pickaxe, unlock deeper biome sites, assemble complete skeletons, and curate a two-floor museum that earns ticket coins while you work.
 
-![fossil-dig collection pane in light mode and night dune dig in dark mode](assets/fossil-dig.png)
+![fossil-dig interactive Dig tab in light mode and Museum gallery with top-down backdrop in dark mode](assets/fossil-dig.png)
 
 [Read more](fossil-dig/README.md) · `/plugin install fossil-dig@mod-works`
 

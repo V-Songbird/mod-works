@@ -27,7 +27,7 @@
     {
       "name": "fossil-dig",
       "source": "./fossil-dig",
-      "description": "A night dune behind the conversation in the desktop app: what you type uncovers a buried fossil, and /fossils opens your collection."
+      "description": "A pixel-art fossil expedition and museum game behind the conversation in the desktop app: type to earn dig strokes, dig 6x5 pits, upgrade tools, assemble skeletons, and curate a two-floor museum from the Fossils panel."
     }
   ]
 }
