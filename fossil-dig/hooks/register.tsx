@@ -13,7 +13,7 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { Collection, Condition, Dig, DigGrid, EconomyState, Parts, Rarity, SiteId, Size, ToolId, Trophies, View } from '../types'
 import { assembledOf, buriedOf, CREATURES, FIRST_PART, partNameOf, partOf, PARTS } from './catalog'
-import type { Biome, Creature, Fossil, Part } from './catalog'
+import type { Biome, Creature, Fossil, MuseumFloor, Part, Site } from './catalog'
 import { assemble, backdropCacheKey, biomeOf, charsOf, collect, collectionOf, collectPart, countsOf, createDigGrid, dig, digGridOf, digOf, findOf, freshDig, isSetDone, legacyDigOf, partsOf, rollPart, sessionsOf, shareAt, shelfOf, STEPS, stepOf, trophiesOf, withFind, withSession } from './dig'
 import { collectMuseumIncome, earnStrokes, economyOf, excavateTile, freshEconomy, migrateFromLegacy, mountCreature, selectTool, startSiteExpedition, unlockFloor, unlockSite, unmountPedestal, upgradeTool } from './economy'
 import type { ExcavateResult, MountResult, StartExpeditionResult, UnlockFloorResult, UnlockSiteResult, UnmountResult, UpgradeToolResult } from './economy'
@@ -117,6 +117,55 @@ export const EN = {
   biome: (b: Biome): string => b.en,
   setComplete: (grade: string) => `Complete · ${grade}`,
   setToast: (name: string) => `Set complete: ${name}.`,
+  tabDig: 'Dig',
+  tabMuseum: 'Museum',
+  tabGear: 'Gear',
+  strokesCount: (n: number) => `${n} strokes`,
+  coinsCount: (n: number) => `${n} coins`,
+  siteLabel: (name: string, tier: number) => `${name} · Tier ${tier}`,
+  strokesLabel: 'Dig strokes',
+  strokeMeter: (strokes: number, max: number, charge: number, per: number) => `${strokes}/${max} · +${charge}/${per}`,
+  noStrokes: 'Type in the prompt box to earn dig strokes.',
+  digPitAlt: (site: string, pct: number) => `Top-down excavation pit at ${site}, ${pct}% uncovered`,
+  digLegend: '1–2 sand · 3–5 rock · ◆ bone · ✦ coin',
+  toolAlt: (name: string, level: number) => `${name}, level ${level}`,
+  toolStats: (pattern: string, soft: number, rock: number) => `${pattern} · soft ${soft} · rock ${rock}`,
+  patternName: (count: number): string => (count === 1 ? '1 tile' : count === 3 ? '3-tile' : count === 5 ? 'Cross (5)' : '3×3 (9)'),
+  levelOf: (level: number, max: number) => `Lv.${level}/${max}`,
+  toolLabel: (name: string, level: number) => `${name} Lv.${level}`,
+  toolName: (name: { en: string; es: string }): string => name.en,
+  floorName: (f: MuseumFloor): string => f.en,
+  floorTab: (name: string, slots: number, locked: boolean) => (locked ? `${name} · locked` : `${name} (${slots})`),
+  museumFloorAlt: (name: string, mounted: number, slots: number, locked: boolean) =>
+    locked ? `${name}, locked museum floor preview` : `${name}, ${mounted} of ${slots} pedestals mounted`,
+  ratePerHour: (n: number) => `${Math.round(n * 10) / 10} coins/hr`,
+  setBonusActive: (n: number) => `+25% set (${n})`,
+  pendingIncome: (n: number) => (n > 0 ? `Tickets ready: ${n} coins` : 'No tickets ready yet'),
+  mountHint: 'Mount assembled creatures on pedestals to earn coins.',
+  collectCoins: (n: number) => `Collect ${n} coins`,
+  unlockFloor: (cost: number) => `Unlock for ${cost} coins`,
+  pedestalSlot: (n: number, name?: string) => (name ? `${n}: ${name}` : `${n}: Empty`),
+  pedestalTitle: (n: number, name?: string) => (name ? `Pedestal ${n} · ${name}` : `Pedestal ${n} · Empty`),
+  unmount: 'Move to storehouse',
+  mountCreature: (name: string) => `Mount ${name}`,
+  swapCreature: (name: string) => `Swap with ${name}`,
+  storehouseEmpty: 'Assemble a creature below to mount it here.',
+  mountedAt: (n: number) => `Pedestal ${n}`,
+  inStorehouse: 'Storehouse',
+  toolsHead: 'Excavation tools',
+  sitesHead: 'Dig sites',
+  expansionHead: 'Museum expansion',
+  siteName: (s: Site): string => s.en,
+  siteMeta: (tier: number, minD: number, maxD: number, scale: number) => `Tier ${tier} · depth ${minD}–${maxD} · ${scale}× coins`,
+  equipped: 'Equipped',
+  equip: 'Equip',
+  upgradeTo: (name: string, cost: number) => `Upgrade to ${name} · ${cost} coins`,
+  maxLevel: 'Max level reached',
+  activeSite: 'Active site',
+  travelSite: 'Dig here',
+  unlockCost: (cost: number) => `Unlock · ${cost} coins`,
+  unlocked: 'Unlocked',
+  upperGalleryDesc: (slots: number) => `${slots} more pedestals for complete biome sets.`,
 }
 
 const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
@@ -181,6 +230,55 @@ export const ES: typeof EN = {
   biome: b => b.es,
   setComplete: grade => `Completo · ${grade}`,
   setToast: name => `Conjunto completo: ${name}.`,
+  tabDig: 'Excavar',
+  tabMuseum: 'Museo',
+  tabGear: 'Equipo',
+  strokesCount: n => `${n} golpes`,
+  coinsCount: n => `${n} monedas`,
+  siteLabel: (name, tier) => `${name} · Nivel ${tier}`,
+  strokesLabel: 'Golpes de excavación',
+  strokeMeter: (strokes, max, charge, per) => `${strokes}/${max} · +${charge}/${per}`,
+  noStrokes: 'Escribe en el cuadro de mensaje para ganar golpes de excavación.',
+  digPitAlt: (site, pct) => `Fosa de excavación en ${site}, ${pct}% descubierta`,
+  digLegend: '1–2 arena · 3–5 roca · ◆ hueso · ✦ moneda',
+  toolAlt: (name, level) => `${name}, nivel ${level}`,
+  toolStats: (pattern, soft, rock) => `${pattern} · arena ${soft} · roca ${rock}`,
+  patternName: count => (count === 1 ? '1 casilla' : count === 3 ? '3 casillas' : count === 5 ? 'Cruz (5)' : '3×3 (9)'),
+  levelOf: (level, max) => `Nv.${level}/${max}`,
+  toolLabel: (name, level) => `${name} Nv.${level}`,
+  toolName: name => name.es,
+  floorName: f => f.es,
+  floorTab: (name, slots, locked) => (locked ? `${name} · bloqueada` : `${name} (${slots})`),
+  museumFloorAlt: (name, mounted, slots, locked) =>
+    locked ? `${name}, vista previa bloqueada del museo` : `${name}, ${mounted} de ${slots} pedestales ocupados`,
+  ratePerHour: n => `${Math.round(n * 10) / 10} monedas/h`,
+  setBonusActive: n => `+25% conjunto (${n})`,
+  pendingIncome: n => (n > 0 ? `Boletos listos: ${n} monedas` : 'Sin boletos listos aún'),
+  mountHint: 'Monta criaturas armadas en pedestales para ganar monedas.',
+  collectCoins: n => `Cobrar ${n} monedas`,
+  unlockFloor: cost => `Desbloquear por ${cost} monedas`,
+  pedestalSlot: (n, name) => (name ? `${n}: ${name}` : `${n}: Vacío`),
+  pedestalTitle: (n, name) => (name ? `Pedestal ${n} · ${name}` : `Pedestal ${n} · Vacío`),
+  unmount: 'Mover al almacén',
+  mountCreature: name => `Montar ${name}`,
+  swapCreature: name => `Cambiar por ${name}`,
+  storehouseEmpty: 'Arma una criatura abajo para montarla aquí.',
+  mountedAt: n => `Pedestal ${n}`,
+  inStorehouse: 'Almacén',
+  toolsHead: 'Herramientas',
+  sitesHead: 'Sitios de excavación',
+  expansionHead: 'Ampliación del museo',
+  siteName: s => s.es,
+  siteMeta: (tier, minD, maxD, scale) => `Nivel ${tier} · profundidad ${minD}–${maxD} · ${scale}× monedas`,
+  equipped: 'Equipada',
+  equip: 'Equipar',
+  upgradeTo: (name, cost) => `Mejorar a ${name} · ${cost} monedas`,
+  maxLevel: 'Nivel máximo alcanzado',
+  activeSite: 'Sitio activo',
+  travelSite: 'Excavar aquí',
+  unlockCost: cost => `Desbloquear · ${cost} monedas`,
+  unlocked: 'Desbloqueada',
+  upperGalleryDesc: slots => `${slots} pedestales más para completar conjuntos.`,
 }
 
 /**
@@ -953,20 +1051,42 @@ export const register: Register = on => {
     let S = EN
     try {
       S = await stringsOf($)
-      const [rawV, p, t, mine] = await Promise.all([read($, view), read($, pending), read($, trophies), read($, sessionFind)])
+      const [rawV, p, t, mine, rawEcon, rawExp] = await Promise.all([
+        read($, view),
+        read($, pending),
+        read($, trophies),
+        read($, sessionFind),
+        read($, economy),
+        read($, expedition),
+      ])
+      const now = await $.clock.now()
       const v = rawV && rawV.dig && typeof rawV.dig.fossil === 'string' ? rawV : EMPTY_VIEW
       const f = buriedOf(v.dig.fossil) ?? partOf(FIRST_PART)!
       const digSafe: Dig = buriedOf(v.dig.fossil) ? v.dig : freshDig(f, 0)
-      const pct = Math.floor(shareAt(digSafe, p, await $.clock.now()) * 100)
+      const pct = Math.floor(shareAt(digSafe, p, now) * 100)
       const had = mine ? buriedOf(mine) : undefined
+      const econ = economyOf(rawEcon) ?? EMPTY_ECONOMY
+      const exp = digGridOf(rawExp) ?? EMPTY_EXPEDITION
       return await drawPane($, e, {
         S,
         v: digSafe === v.dig ? v : { ...v, dig: digSafe },
         t,
+        econ,
+        exp,
+        now,
         had,
         f,
         pct,
         assemble: id => void assembleCreature($, rt, id).catch(log($)),
+        excavate: (col, row) => void excavate($, rt, col, row).catch(log($)),
+        selectTool: tool => void selectExpeditionTool($, rt, tool).catch(log($)),
+        upgradeTool: tool => void upgradeExpeditionTool($, rt, tool).catch(log($)),
+        unlockSite: siteId => void unlockExpeditionSite($, rt, siteId).catch(log($)),
+        switchSite: siteId => void switchExpeditionSite($, rt, siteId).catch(log($)),
+        unlockFloor: () => void unlockMuseumFloor($, rt).catch(log($)),
+        mount: (slot, creatureId) => void mountTrophy($, rt, slot, creatureId).catch(log($)),
+        unmount: slot => void unmountTrophy($, rt, slot).catch(log($)),
+        collectIncome: () => void collectIncome($, rt).catch(log($)),
       })
     } catch (err) {
       log($)(err)
