@@ -2,17 +2,12 @@
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "mod-works",
   "owner": { "name": "Songbird" },
-  "description": "Claude Code mods: usage-ribbon, task-note-keeper, git-pane, agents-pane, loom, decision-guard and fossil-dig.",
+  "description": "Claude Code mods: usage-ribbon, git-pane, agents-pane, loom and fossil-dig.",
   "plugins": [
     {
       "name": "usage-ribbon",
       "source": "./usage-ribbon",
       "description": "A slim band above the prompt: a compact button once the context passes 350k tokens, usage left, reset times, and whether the prompt cache is warm or cold, with a switch to compact before it goes cold, and the session's effort as five segments, each a press to its level."
-    },
-    {
-      "name": "task-note-keeper",
-      "source": "./task-note-keeper",
-      "description": "Asks the model once to checkpoint the task note in docs/tasks/ after 15 edits without writing it."
     },
     {
       "name": "git-pane",
@@ -28,11 +23,6 @@
       "name": "loom",
       "source": "./loom",
       "description": "A loom behind the conversation in the desktop app: each tool call weaves a thread and the reed beats a turn's threads in when it ends, with an optional quiet sound; a status line in the terminal."
-    },
-    {
-      "name": "decision-guard",
-      "source": "./decision-guard",
-      "description": "When a fast yes answers a high-stakes question in the desktop app's next-step box, holds it and asks once more, saying what the decision changes."
     },
     {
       "name": "fossil-dig",

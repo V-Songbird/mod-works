@@ -55,26 +55,12 @@ A game behind the conversation in the Claude desktop app. A fossil lies buried i
 
 [Read more](fossil-dig/README.md) · `/plugin install fossil-dig@mod-works`
 
-### decision-guard: a second look at a too-fast "yes"
-
-When Claude asks an important question in the desktop app and you click "yes" in under 5 seconds, it holds the reply, says what it would change and asks once more. Routine questions pass untouched.
-
-![decision-guard holding a fast reply, light and dark](assets/decision-guard.png)
-
-[Read more](decision-guard/README.md) · `/plugin install decision-guard@mod-works`
-
-### task-note-keeper: keep your task notes current
-
-If your project keeps task notes, it reminds Claude to update the note after 15 edits without one. It draws nothing and never calls a model.
-
-[Read more](task-note-keeper/README.md) · `/plugin install task-note-keeper@mod-works`
-
 *The pictures show each mod in light and dark mode. The real app can differ slightly by version.*
 
 ## Requirements
 
 - Claude Code with mod support (tested on Claude Code 2.1.330 and later).
-- The panels and bars show in the Claude desktop app and in the terminal; loom's cloth, fossil-dig's dune and decision-guard need the desktop app, and in the terminal loom and fossil-dig are a line under the prompt.
+- The panels and bars show in the Claude desktop app and in the terminal; loom's cloth and fossil-dig's dune need the desktop app, and in the terminal loom and fossil-dig are a line under the prompt.
 
 ## Make your own
 

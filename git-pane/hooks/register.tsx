@@ -40,6 +40,8 @@ const renaming = atom({ plugin: 'git-pane', key: 'renaming' } as const, null)
 const hashFrom = atom({ plugin: 'git-pane', key: 'hashFrom' } as const, '')
 // The counts read walks each branch to its merge base with HEAD: past this it gives up, and the tree stays without counts.
 const COUNTS_MS = 5_000
+// Default ceiling for local git commands; slow remote fetches pass a longer timeout explicitly.
+export const GIT_MS = 15_000
 
 // The runner: a Haiku subagent that carries out one mechanical Git task through Bash, so the repository's hooks run.
 // Hidden from the main model (agent.offer); only this pane spawns it.
@@ -695,8 +697,8 @@ export const draftWith = (text: string, draft: string, last: string): string => 
   return d === '' || d === last ? text : `${draft.trimEnd()}\n${text}`
 }
 
-const git = async ($: EngineInterface, cwd: string, args: string[], timeoutMs?: number) =>
-  $.process.run([...GIT, ...args], { cwd, ...(timeoutMs ? { timeoutMs } : {}) })
+const git = async ($: EngineInterface, cwd: string, args: string[], timeoutMs = GIT_MS) =>
+  $.process.run([...GIT, ...args], { cwd, timeoutMs })
 
 /** Whether an operation is in progress or a file is unmerged: Commit and Stash are not offered then. */
 const isMidOp = (r: Repo) => r.op !== null || r.unmerged.length > 0

@@ -1,0 +1,105 @@
+name: Check mods
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+
+      - name: Validate marketplace, plugin manifests, hooks, links, and JS syntax
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const { spawnSync } = require("node:child_process");
+
+            const fail = msg => { console.error("FAIL:", msg); process.exitCode = 1; };
+            const readJson = p => {
+              try { return JSON.parse(fs.readFileSync(p, "utf8")); }
+              catch (e) { fail(`${p}: invalid JSON (${e.message})`); return null; }
+            };
+            const checkLinks = mdPath => {
+              const dir = path.dirname(mdPath);
+              const text = fs.readFileSync(mdPath, "utf8");
+              for (const m of text.matchAll(/!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
+                const raw = m[1].split("#")[0];
+                if (!raw || /^(https?:|mailto:|#)/i.test(raw)) continue;
+                const target = path.resolve(dir, raw);
+                if (!fs.existsSync(target)) fail(`${mdPath}: broken link "${m[1]}"`);
+              }
+            };
+
+            const market = readJson(".claude-plugin/marketplace.json");
+            if (!market || !Array.isArray(market.plugins) || market.plugins.length === 0) {
+              fail(".claude-plugin/marketplace.json: missing plugins array");
+              process.exit(1);
+            }
+            checkLinks("README.md");
+
+            for (const entry of market.plugins) {
+              const dir = path.normalize(entry.source);
+              if (!fs.statSync(dir, { throwIfNoEntry: false })?.isDirectory()) {
+                fail(`${entry.name}: source folder "${dir}" not found`);
+                continue;
+              }
+              const manifest = readJson(path.join(dir, ".claude-plugin", "plugin.json"));
+              if (manifest) {
+                if (manifest.name !== entry.name) fail(`${dir}: plugin.json name "${manifest.name}" !== "${entry.name}"`);
+                for (const k of ["version", "description", "license"]) {
+                  if (!manifest[k] || typeof manifest[k] !== "string") fail(`${dir}: plugin.json missing string "${k}"`);
+                }
+              }
+              for (const req of ["LICENSE", "README.md"]) {
+                const p = path.join(dir, req);
+                if (!fs.existsSync(p)) fail(`${dir}: missing ${req}`);
+              }
+              if (fs.existsSync(path.join(dir, "README.md"))) checkLinks(path.join(dir, "README.md"));
+
+              const hooksJson = path.join(dir, "hooks", "hooks.json");
+              if (fs.existsSync(hooksJson)) readJson(hooksJson);
+
+              const hooksDir = path.join(dir, "hooks");
+              if (fs.existsSync(hooksDir)) {
+                for (const f of fs.readdirSync(hooksDir)) {
+                  if (!/\.(m?js)$/.test(f)) continue;
+                  const p = path.join(hooksDir, f);
+                  const r = spawnSync(process.execPath, ["--check", p], { stdio: ["ignore", "pipe", "pipe"], encoding: "utf8" });
+                  if (r.status !== 0) fail(`${p}: syntax check failed\n${r.stderr}`);
+                }
+              }
+            }
+            if (!process.exitCode) console.log(`OK: validated ${market.plugins.length} plugin(s).`);
+          '
+
+      - name: Run local color and look checks when scripts are present
+        if: hashFiles('scripts/check-mod-colors.mjs', 'scripts/check-mod-look.mjs') != ''
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const { spawnSync } = require("node:child_process");
+            const market = JSON.parse(fs.readFileSync(".claude-plugin/marketplace.json", "utf8"));
+            const mods = market.plugins.map(p => path.normalize(p.source));
+            for (const [script, allow] of [
+              ["scripts/check-mod-colors.mjs", "scripts/mod-colors.allow.json"],
+              ["scripts/check-mod-look.mjs", "scripts/mod-look.allow.json"],
+            ]) {
+              const r = spawnSync(process.execPath, [script, "--allow", allow, ...mods], { stdio: ["ignore", "inherit", "inherit"] });
+              if (r.status !== 0) process.exit(r.status ?? 1);
+            }
+          '
