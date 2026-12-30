@@ -35,7 +35,7 @@ Press **Git** at the bottom right to open a side panel with your branch, your ch
 
 ### agents-pane: watch your helper agents work
 
-When Claude starts helper agents, workflows or other sessions, **Agents** opens a panel that shows each one, what it was asked, what it answered and the messages between them, with a pixel-art crew and a replay.
+When Claude starts helper agents, workflows or other sessions, **Agents** (or `/agents-pane`) opens a panel that shows each one, what it was asked, what it answered and the messages between them, with a pixel-art crew and a replay.
 
 ![agents-pane overview in light and message graph in dark](assets/agents-pane.png)
 
@@ -63,6 +63,7 @@ A pixel-art fossil expedition and museum game behind the conversation in the Cla
 
 - Claude Code with mod support (tested on Claude Code 2.1.330 and later).
 - The panels and bars show in the Claude desktop app and in the terminal; loom's cloth and fossil-dig's dune need the desktop app, and in the terminal loom and fossil-dig are a line under the prompt.
+- loom and fossil-dig each set the app's backdrop, so only one shows at a time. `/loom off` or `/fossils off` turns one off, and `/loom on` or `/fossils on` brings the other back.
 
 ## Make your own
 

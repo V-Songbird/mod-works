@@ -17,7 +17,7 @@ The pane speaks English or Spanish. On the desktop app it follows the app's inte
 
 ## What it adds to the host
 
-Desktop's session panel already lists the changed files under **Cambios**, and its diff view shows each file's diff. The pane draws no diff, so the diffs stay where Desktop draws them. **Cambios** lists every uncommitted file in one flat list. It has no mark for what is staged and no control that stages (Desktop 4.16336). So the pane's **Stage** section adds that cut. It shows the same files in two lists, staged and not staged, each with one button that moves it. The pane also adds what no native surface shows: the branches, the commit graph with a filter, and a commit's message and files. It also adds actions on a branch or a commit. During a conflict, **Cambios** still lists the changed files; the pane adds which operation is in progress and which files are still unmerged.
+Desktop's session panel already lists the changed files, and its diff view shows each file's diff. The pane draws no diff, so the diffs stay where Desktop draws them. That list shows every uncommitted file in one flat list. It has no mark for what is staged and no control that stages (Desktop 4.16336). So the pane's **Stage** section adds that cut. It shows the same files in two lists, staged and not staged, each with one button that moves it. The pane also adds what no native surface shows: the branches, the commit graph with a filter, and a commit's message and files. It also adds actions on a branch or a commit. During a conflict, Desktop's list still shows the changed files; the pane adds which operation is in progress and which files are still unmerged.
 
 ## Find a branch
 
@@ -78,7 +78,7 @@ Nothing else changes. The pane then picks the language from a tag such as `pt-BR
 
 ## Install
 
-In Claude Code (2.1.275 or later):
+In Claude Code (2.1.330 or later):
 
 ```text
 /plugin marketplace add V-Songbird/mod-works

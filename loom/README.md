@@ -86,7 +86,7 @@ Nothing else changes. The loom then picks the language from a tag such as `pt-BR
 ## Known limits
 
 - Made for Claude Code 2.1.330 in Claude Desktop 6.28899.
-- A session has one theme. Another theme mod that sets its own replaces the loom, and the loom's `/loom on` replaces it. `/loom off` clears whatever theme stands. When the sound grows, at the third and the eighth turn, the loom sets its theme again and replaces any theme set since.
+- A session has one theme. Another theme mod that sets its own replaces the loom, and the loom's `/loom on` replaces it. [fossil-dig](../fossil-dig/README.md) is one: with both installed, only one backdrop shows at a time. To keep the loom, run `/fossils off` and then `/loom on`; the dig goes on without its backdrop. `/loom off` clears whatever theme stands. When the sound grows, at the third and the eighth turn, the loom sets its theme again and replaces any theme set since.
 - After a compaction the turns before it are counted in the fold, not kept as threads.
 - The conversation sits on a thick glass over the cloth, which shows through only faintly. Under that glass the app draws links in a reply in the text's color, not the accent.
 - A press lands in steps of 1/64 of the window's height, about three threads tall, so a turn of fewer threads may not be pressable.
@@ -95,7 +95,7 @@ Nothing else changes. The loom then picks the language from a tag such as `pt-BR
 
 ## Install
 
-In Claude Code (2.1.275 or later):
+In Claude Code (2.1.330 or later):
 
 ```text
 /plugin marketplace add V-Songbird/mod-works

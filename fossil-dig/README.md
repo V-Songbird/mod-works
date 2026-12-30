@@ -27,9 +27,16 @@ Nothing you found is lost. All saved parts, trophies, and first-season counts ca
 
 The top-down museum courtyard and excavation trench sit along the margins of the desktop app in both dark and light mode, staying clear of the sidebar and conversation column. In the terminal, the pane adapts to text controls and the dig shows as a status line under the prompt.
 
+## With loom
+
+A session has one backdrop, and [loom](../loom/README.md) sets one too. With both installed, only one shows at a time. To see the dig site, run `/loom off` and then `/fossils on`. To see the loom, run `/fossils off` and then `/loom on`; the dig and the **Fossils** panel keep working.
+
 ## Install
 
+In Claude Code (2.1.330 or later):
+
 ```text
+/plugin marketplace add V-Songbird/mod-works
 /plugin install fossil-dig@mod-works
 ```
 

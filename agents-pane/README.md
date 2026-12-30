@@ -25,6 +25,8 @@ Pressing a name in any list, or on a message, opens its card in **Agents**.
 | `✕` | Failed |
 | `–` | Stopped, or ended with an outcome the pane could not read |
 
+Two more signs belong to controls, not to agents. `▸` after a group's name means it is closed, and `▾` that it is open. In **Graph**, `◉ Live` follows the latest message, and `○ Live` means a replay is on an earlier one.
+
 Idle is not done. A teammate or a session rests between turns and never reports that it finished, so neither counts toward "done of total". With nothing else to count, the total and its bar are hidden.
 
 The pane speaks English or Spanish. On the desktop app it follows the app's interface language. Elsewhere it follows Claude Code's `language` setting. Any other language gets English. To add one, write its table in `hooks/strings.ts`, typed `Strings`, and list it in `STRINGS`.
@@ -76,7 +78,7 @@ Claude Code does not document the workflow files. If their layout changes, names
 
 ## Install
 
-In Claude Code (2.1.275 or later):
+In Claude Code (2.1.330 or later):
 
 ```text
 /plugin marketplace add V-Songbird/mod-works

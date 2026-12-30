@@ -20,7 +20,7 @@ A press runs `/effort` once with the new level, so Claude Code's own footer, pic
 
 The effort control has these limits:
 
-- In the terminal there is no hover, so the segments carry no names.
+- In the terminal there is no hover, so the segments carry no names. Each segment is two colored cells there, and the usage meters are bars of colored cells.
 - `/effort` sets the level for this session only.
 - While a turn runs, Claude Code may refuse the command. The pill then keeps the old level.
 - It shows all five levels, unless `/effort`'s hint lists fewer for the session's model. That hint arrives only when the typeahead lists the command.
@@ -44,7 +44,7 @@ Nothing else changes. The band then picks the language from a tag such as `pt-BR
 
 ## Install
 
-In Claude Code (2.1.275 or later):
+In Claude Code (2.1.330 or later):
 
 ```text
 /plugin marketplace add V-Songbird/mod-works
