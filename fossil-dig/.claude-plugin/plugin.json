@@ -1,6 +1,6 @@
 {
   "name": "fossil-dig",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "A pixel-art fossil expedition and museum game behind the conversation in the desktop app: what you type earns dig strokes and uncovers buried creature parts; press Fossils or run /fossils to dig 6x5 pits, upgrade tools, unlock biome sites, assemble skeletons, and curate a two-floor museum.",
   "author": { "name": "Songbird" },
   "license": "MIT",
