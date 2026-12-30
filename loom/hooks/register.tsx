@@ -152,19 +152,44 @@ async function stringsOf($: EngineInterface): Promise<typeof EN> {
 const message = (err: unknown): string => (err instanceof Error ? err.message : String(err))
 
 /** The scene's markup, built once per cloth: the Backdrop hook answers from it. */
-let cached = { key: '', svg: '' }
-function sceneOf(s: number, w: Woven, title: string, loose: number): string {
-  // Turn marks change no row: without them a turn with no thread leaves the source, and the running shader, alone.
-  const key = `${s}|${w.folds}|${w.rows.replaceAll('|', '')}|${title}|${loose}`
-  if (cached.key !== key) cached = { key, svg: clothSvg(s, w, title, loose) }
-  return cached.svg
+export function createSceneCache(render: typeof clothSvg = clothSvg) {
+  let cached = { key: '', svg: '' }
+  return (s: number, w: Woven, title: string, loose: number): string => {
+    // Turn marks change no row: without them a turn with no thread leaves the source, and the running shader, alone.
+    const key = `${s}|${w.folds}|${w.rows.replaceAll('|', '')}|${title}|${loose}`
+    if (cached.key !== key) cached = { key, svg: render(s, w, title, loose) }
+    return cached.svg
+  }
+}
+
+/** What one registration keeps in memory, never at module scope, so tests and reloads stay apart. */
+type Runtime = {
+  sceneOf: ReturnType<typeof createSceneCache>
+  /** Whether the session's one theme is the loom's: false once another mod sets or clears it. */
+  isThemeOurs: boolean
 }
 
 /**
  * Sets the whole theme: the loom's backdrop, and its sound where the person keeps it on and the build takes it. Also
- * says whether the sound was refused, so `/loom sound on` never promises a sound that will not play.
+ * says whether the sound was refused, so `/loom sound on` never promises a sound that will not play. With `isOwnOnly`,
+ * for a change nobody asked for, it stops as soon as another mod's theme stands.
  */
-async function setTheme($: EngineInterface): Promise<[ThemeResult, boolean]> {
+async function setTheme($: EngineInterface, rt: Runtime, isOwnOnly = false): Promise<[ThemeResult, boolean]> {
+  const put = async (theme: ThemeSetArgs): Promise<ThemeResult> => {
+    const wasOurs = rt.isThemeOurs
+    if (isOwnOnly && !wasOurs) return { isDrawn: false, reason: 'another mod set the theme' }
+    // Claimed before the call, so another mod's set that lands during it is the one that counts.
+    rt.isThemeOurs = true
+    try {
+      const r = await $.theme.set(theme)
+      // With a request id the theme stands for a window yet to attach; without one it does not stand.
+      if (!r.isDrawn && !r.requestId) rt.isThemeOurs &&= wasOurs
+      return r
+    } catch (err) {
+      rt.isThemeOurs &&= wasOurs
+      throw err
+    }
+  }
   const p = await read($, prefs)
   const l = await read($, loom)
   // A nearly sharp, mostly opaque glass: the shader keeps every figure out of the conversation's column, so there is
@@ -181,12 +206,12 @@ async function setTheme($: EngineInterface): Promise<[ThemeResult, boolean]> {
   if (p.sound) {
     const withSound: ThemeSetArgs = { ...base, sound: soundFor(tierOf(countOf(l).turns + l.folds)) }
     try {
-      return [await $.theme.set(withSound), false]
+      return [await put(withSound), false]
     } catch (err) {
       $.ui.log(`loom: theme set without sound: ${message(err)}`, { to: 'debug' })
     }
   }
-  return [await $.theme.set(base), p.sound]
+  return [await put(base), p.sound]
 }
 
 /** Keeps the session's cloth in the store, and only the last sessions' cloths. */
@@ -208,7 +233,7 @@ async function showCount($: EngineInterface): Promise<void> {
   $.ui.status((await stringsOf($)).cloth(c.threads + l.loose.length, c.turns, l.folds))
 }
 
-async function start($: EngineInterface, surface: string | null): Promise<void> {
+async function start($: EngineInterface, rt: Runtime, surface: string | null): Promise<void> {
   const language = await languageOf($, surface)
   await update($, lang, () => language)
   await update($, isTerminal, () => surface === 'terminal')
@@ -224,7 +249,7 @@ async function start($: EngineInterface, surface: string | null): Promise<void> 
     const w = stored as Partial<Woven>
     if (typeof w.rows === 'string' && typeof w.folds === 'number') await update($, loom, () => ({ ...EMPTY, rows: w.rows!, folds: w.folds! }))
   }
-  if (p.isOn) await setTheme($)
+  if (p.isOn) await setTheme($, rt)
   await showCount($)
 }
 
@@ -236,7 +261,7 @@ async function weave($: EngineInterface, k: Kind): Promise<void> {
 }
 
 /** The turn ends: the reed beats this turn's threads in, then the still takes them into the cloth. */
-async function beat($: EngineInterface): Promise<void> {
+async function beat($: EngineInterface, rt: Runtime): Promise<void> {
   const l = await read($, loom)
   if (!l.loose) return
   await update($, loom, (x): Loom => ({ ...x, beat: 1 }))
@@ -244,11 +269,11 @@ async function beat($: EngineInterface): Promise<void> {
   // Only this turn's threads: a call of the next turn that lands during the beat stays loose for its own turn.
   const count = l.loose.length
   $.clock.after(BEAT_MS, () => {
-    absorb($, count).catch(err => $.ui.log(`loom: ${message(err)}`, { to: 'debug' }))
+    absorb($, rt, count).catch(err => $.ui.log(`loom: ${message(err)}`, { to: 'debug' }))
   })
 }
 
-async function absorb($: EngineInterface, count: number): Promise<void> {
+async function absorb($: EngineInterface, rt: Runtime, count: number): Promise<void> {
   const before = await read($, loom)
   if (!before.loose) return
   const tierBefore = tierOf(countOf(before).turns + before.folds)
@@ -269,7 +294,8 @@ async function absorb($: EngineInterface, count: number): Promise<void> {
   await update($, held, () => 0)
   $.ui.invalidate('ui.render')
   const p = await read($, prefs)
-  if (p.isOn && p.sound && tierOf(countOf(l).turns + l.folds) !== tierBefore) await setTheme($)
+  // The sound grows with the cloth, but never by taking the theme back from another mod.
+  if (p.isOn && p.sound && tierOf(countOf(l).turns + l.folds) !== tierBefore) await setTheme($, rt, true)
   await showCount($)
 }
 
@@ -288,7 +314,7 @@ async function note($: EngineInterface, text: string): Promise<void> {
   })
 }
 
-async function command($: EngineInterface, args: string): Promise<string> {
+async function command($: EngineInterface, rt: Runtime, args: string): Promise<string> {
   const S = await stringsOf($)
   const [word = '', value = ''] = args.trim().toLowerCase().split(/\s+/)
   const save = async (change: Partial<Prefs>): Promise<Prefs> => {
@@ -299,7 +325,7 @@ async function command($: EngineInterface, args: string): Promise<string> {
   if (word === '' || word === 'help') return S.help(S.state(await read($, prefs)))
   if (word === 'on') {
     await save({ isOn: true })
-    const [r] = await setTheme($)
+    const [r] = await setTheme($, rt)
     await showCount($)
     return r.isDrawn ? S.on : S.notDrawn(r.reason)
   }
@@ -316,12 +342,12 @@ async function command($: EngineInterface, args: string): Promise<string> {
   }
   if (word === 'sound' && (value === 'on' || value === 'off')) {
     const p = await save({ sound: value === 'on' })
-    const [, isRefused] = p.isOn ? await setTheme($) : [undefined, false]
+    const [, isRefused] = p.isOn ? await setTheme($, rt) : [undefined, false]
     return value === 'off' ? S.soundOff : isRefused ? S.soundRefused : S.soundOn
   }
   if (word === 'colors' && (value === 'on' || value === 'off')) {
     const p = await save({ colors: value === 'on' })
-    if (p.isOn) await setTheme($)
+    if (p.isOn) await setTheme($, rt)
     return value === 'on' ? S.colorsOn : S.colorsOff
   }
   if (word === 'seed' && value) {
@@ -332,17 +358,33 @@ async function command($: EngineInterface, args: string): Promise<string> {
     await update($, seed, () => n ?? seedOf(id))
     $.ui.invalidate('ui.render')
     // A new seed brings new dyes, so the app's colors follow.
-    if ((await read($, prefs)).isOn) await setTheme($)
+    if ((await read($, prefs)).isOn) await setTheme($, rt)
     return n === null ? S.seedSession : S.seedSet(n)
   }
   return S.unknown(args.trim())
 }
 
 export const register: Register = on => {
+  const rt: Runtime = { sceneOf: createSceneCache(), isThemeOurs: false }
+
+  // These hear the loom's own calls too, so who called decides.
+  on('theme.set', async (_, e, next) => {
+    const r = await next(e)
+    // Refused and with no request id, that theme does not stand.
+    if (next.origin.plugin !== 'loom' && (r.value?.isDrawn || r.value?.requestId)) rt.isThemeOurs = false
+    return r
+  }).catch(($, e, next) => next(e))
+
+  on('theme.clear', async (_, e, next) => {
+    const r = await next(e)
+    rt.isThemeOurs = false
+    return r
+  }).catch(($, e, next) => next(e))
+
   on('session.start', async ($, e, next) => {
     const r = await next(e)
     try {
-      await start($, e.surface)
+      await start($, rt, e.surface)
     } catch (err) {
       $.ui.log(`loom: ${message(err)}`, { to: 'debug' })
     }
@@ -368,7 +410,7 @@ export const register: Register = on => {
       $.ui.invalidate('ui.render')
       const language = await languageOf($, e.surface)
       await update($, lang, () => language)
-      if ((await read($, prefs)).isOn) await setTheme($)
+      if ((await read($, prefs)).isOn) await setTheme($, rt)
     } catch (err) {
       $.ui.log(`loom: ${message(err)}`, { to: 'debug' })
     }
@@ -383,7 +425,7 @@ export const register: Register = on => {
 
   on('turn.complete', async ($, e, next) => {
     const r = await next(e)
-    if (!e.agentId) await beat($).catch(err => $.ui.log(`loom: ${message(err)}`, { to: 'debug' }))
+    if (!e.agentId) await beat($, rt).catch(err => $.ui.log(`loom: ${message(err)}`, { to: 'debug' }))
     return r
   }).catch(($, e, next) => next(e))
 
@@ -415,7 +457,7 @@ export const register: Register = on => {
       // looked finished).
       const spun: Woven = { rows: l.rows + l.loose, folds: l.folds }
       const loose = Math.min(l.loose.length, LOOSE_MOST, layout(spun).threads.length)
-      return <ui.Svg source={sceneOf(s, spun, S.alt, loose)} alt={S.alt} />
+      return <ui.Svg source={rt.sceneOf(s, spun, S.alt, loose)} alt={S.alt} />
     }
     // Under the shader the still holds the woven cloth alone, so it changes only when a turn's rows are woven in.
     // Desktop 6.28899 stops the shader on every new Svg source and starts another after a second or more of the Svg
@@ -429,7 +471,7 @@ export const register: Register = on => {
         module="./loom.ts"
         values={{ fell: place.fell / VIEW_H, lift: (place.lift * PITCH) / VIEW_H, shift: place.shift / VIEW_H, loose, parted: Math.min(parted, LOOSE_MOST), beat: l.beat, intro: isIntro }}
       >
-        <ui.Svg source={sceneOf(s, woven, S.alt, parted)} alt={S.alt} />
+        <ui.Svg source={rt.sceneOf(s, woven, S.alt, parted)} alt={S.alt} />
       </Shader>
     )
   }).catch(($, e, next) => next(e))
@@ -454,7 +496,7 @@ export const register: Register = on => {
 
   on('command.run', { command: 'loom' }, async ($, e) => {
     try {
-      return { text: await command($, e.args) }
+      return { text: await command($, rt, e.args) }
     } catch (err) {
       return { text: message(err) }
     }

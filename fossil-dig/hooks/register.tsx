@@ -352,12 +352,12 @@ const viewOf = (d: Dig, parts: Parts, c: Collection): View => ({ dig: d, parts: 
 
 /**
  * Changes one stored value with `change`, from what the store holds now: another session may write it at the same
- * time, so a write that lost is read and tried again.
+ * time, so a write that lost is read and tried again, and `change` runs once per try.
  */
-async function change<T>($: EngineInterface, key: string, parse: (v: unknown) => T, fn: (v: T) => T): Promise<T> {
+async function change<T>($: EngineInterface, key: string, parse: (v: unknown) => T, fn: (v: T) => T | Promise<T>): Promise<T> {
   for (let i = 0; i < TRIES; i++) {
     const { value, version } = await $.store.get(key, { isVersioned: true })
-    const next = fn(parse(value))
+    const next = await fn(parse(value))
     const { isSet } = await $.store.set(key, next, { ifVersion: version })
     if (isSet) return next
   }
@@ -421,7 +421,12 @@ export function createBackdropCache(
 export type ModRuntime = {
   queue: ReturnType<typeof createSerialQueue>
   backdrop: ReturnType<typeof createBackdropCache>
+  /** Characters typed and not dug yet. */
   bufferedChars: number
+  /** Characters dug whose strokes a failed write kept out of `economy`. */
+  unbankedChars: number
+  /** Finds the stored dig has moved past and no write has credited yet, with the conversation that made each. */
+  owedFinds: { fossil: Fossil; id: string; epoch: number; isCredited: boolean }[]
   sessionEpoch: number
   isFlushScheduled: boolean
 }
@@ -433,6 +438,8 @@ export function createModRuntime(
     queue: createSerialQueue(),
     backdrop: createBackdropCache(renderBackdrop),
     bufferedChars: 0,
+    unbankedChars: 0,
+    owedFinds: [],
     sessionEpoch: 0,
     isFlushScheduled: false,
   }
@@ -485,18 +492,25 @@ async function readBundle($: EngineInterface, now: number): Promise<{
  */
 async function loadUnlocked($: EngineInterface): Promise<View> {
   const now = await $.clock.now()
-  const collection = collectionOf(await $.store.get('collection'))
-  const parts = partsOf(await $.store.get('parts'))
-  let d = digOf(await $.store.get(DIG))
-  let legacy: Dig | undefined
-  if (!d) {
-    legacy = legacyDigOf(await $.store.get('dig'))
-    d = await change($, DIG, v => digOf(v) ?? legacy ?? firstDig(now, parts, collection), x => x)
-  }
-  const t = trophiesOf(await $.store.get('trophies'))
+  const [rawParts, rawCollection, rawTrophies, rawDig, rawLegacy, rawEcon, rawExp, rawSessions, id] = await Promise.all([
+    $.store.get('parts'),
+    $.store.get('collection'),
+    $.store.get('trophies'),
+    $.store.get(DIG),
+    $.store.get('dig'),
+    $.store.get('economy'),
+    $.store.get('expedition'),
+    $.store.get('sessions'),
+    sessionIdOf($),
+  ])
+  const parts = partsOf(rawParts)
+  const collection = collectionOf(rawCollection)
+  const legacy = legacyDigOf(rawLegacy)
+  const d = digOf(rawDig) ?? (await change($, DIG, v => digOf(v) ?? legacy ?? firstDig(now, parts, collection), x => x))
+  const t = trophiesOf(rawTrophies)
   await update($, trophies, () => t)
-  const storedEcon = economyOf(await $.store.get('economy'))
-  const storedExp = digGridOf(await $.store.get('expedition'))
+  const storedEcon = economyOf(rawEcon)
+  const storedExp = digGridOf(rawExp)
   const migrated =
     !storedEcon || !storedExp
       ? migrateFromLegacy({ parts, collection, trophies: t, dig2: d, legacyDig: legacy, now })
@@ -504,7 +518,7 @@ async function loadUnlocked($: EngineInterface): Promise<View> {
   await update($, economy, () => storedEcon ?? migrated!.economy)
   await update($, expedition, () => storedExp ?? migrated!.expedition)
   // A find this session made stands even when writing it to `sessions` failed.
-  const had = findOf(sessionsOf(await $.store.get('sessions')), await sessionIdOf($))
+  const had = findOf(sessionsOf(rawSessions), id)
   await update($, sessionFind, was => had ?? was)
   const v = viewOf(d, parts, collection)
   return await update($, view, () => v)
@@ -576,51 +590,103 @@ async function showAssembledUnlocked($: EngineInterface, rt: ModRuntime, c: Crea
   await momentUnlocked($, rt, '', c.id)
 }
 
+/**
+ * Credits the finds the dig has moved past, oldest first, and returns the last one of this conversation to show. One
+ * that cannot be written stays owed for the next tick, and keeps neither the dig nor the strokes waiting.
+ */
+async function creditOwedUnlocked($: EngineInterface, rt: ModRuntime, now: number): Promise<Fossil | undefined> {
+  let shown: Fossil | undefined
+  try {
+    for (let owed = rt.owedFinds[0]; owed; owed = rt.owedFinds[0]) {
+      const { fossil: f, id, epoch } = owed
+      // Persist the find before locking this session: a failure here must not lock the session out without crediting it.
+      // A part goes to `parts`; a 0.1.0 fossil to the 0.1.0 collection, as 0.1.0 writes it.
+      if (!owed.isCredited) {
+        if (partOf(f.id)) await change($, 'parts', partsOf, was => collectPart(was, f.id, now))
+        else await change($, 'collection', collectionOf, was => collect(was, f, now))
+        owed.isCredited = true
+      }
+      if (epoch === rt.sessionEpoch) {
+        await update($, sessionFind, () => f.id)
+        shown = f
+      }
+      if (id) await change($, 'sessions', sessionsOf, was => withSession(was, id, f.id)).catch(log($))
+      // Off the list only once the conversation is locked, so a failed lock is tried again without a second credit.
+      rt.owedFinds.shift()
+    }
+  } catch (err) {
+    log($)(err)
+  }
+  return shown
+}
+
+/**
+ * Digs the typed characters and banks them as strokes. The two are stored apart, so what a failed write leaves undone
+ * goes back to the runtime for the next tick: characters not dug yet, characters dug but not banked yet, and finds.
+ */
 async function flushOnceUnlocked($: EngineInterface, rt: ModRuntime): Promise<void> {
   const epoch = rt.sessionEpoch
   const priorPending = await read($, pending)
-  const delta = rt.bufferedChars
-  rt.bufferedChars = 0
-  const chars = delta + priorPending
-  if (chars <= 0) return
+  // Emptied before it is counted: were this to fail, the characters are still in `pending` and nowhere else.
   if (priorPending > 0) await update($, pending, () => 0)
-  const now = await $.clock.now()
-  const hadSessionFind = Boolean(await read($, sessionFind))
-  const id = await sessionIdOf($)
-  const collection = collectionOf(await $.store.get('collection'))
-  const parts = partsOf(await $.store.get('parts'))
+  let undug = rt.bufferedChars + priorPending
+  let unbanked = undug + rt.unbankedChars
+  if (unbanked <= 0 && rt.owedFinds.length === 0) return
+  rt.bufferedChars = 0
+  rt.unbankedChars = 0
   let uncovered: Fossil | undefined
-  let p = parts
-  let c = collection
-  if (!hadSessionFind) {
-    const d = await change($, DIG, v => digOf(v) ?? firstDig(now, parts, collection), was => {
-      const r = dig(was, chars, now, rollAt(now, parts, collection))
-      uncovered = r.found
-      return r.dig
-    })
-    if (uncovered) {
-      const f = uncovered
-      // Persist the find before locking this session: a failure here must not lock the session out without crediting it.
-      // A part goes to `parts`; a 0.1.0 fossil to the 0.1.0 collection, as 0.1.0 writes it.
-      if (partOf(f.id)) p = await change($, 'parts', partsOf, was => collectPart(was, f.id, now))
-      else c = await change($, 'collection', collectionOf, was => collect(was, f, now))
-      if (epoch === rt.sessionEpoch) await update($, sessionFind, () => f.id)
-      if (id) await change($, 'sessions', sessionsOf, was => withSession(was, id, f.id)).catch(log($))
+  let copy: { count: number; firstFoundAt: number } | undefined
+  try {
+    const now = await $.clock.now()
+    let dug: View | undefined
+    if (undug > 0 && !(await read($, sessionFind))) {
+      const chars = undug
+      const id = await sessionIdOf($)
+      const collection = collectionOf(await $.store.get('collection'))
+      const parts = partsOf(await $.store.get('parts'))
+      // A find still owed is this conversation's one find: the sand moves on under it, but uncovers nothing more.
+      const hasOwed = rt.owedFinds.some(o => o.epoch === epoch)
+      let found: Fossil | undefined
+      const d = await change($, DIG, v => digOf(v) ?? firstDig(now, parts, collection), was => {
+        const r = dig(was, chars, now, rollAt(now, parts, collection))
+        found = hasOwed ? undefined : r.found
+        return hasOwed && r.found ? was : r.dig
+      })
+      undug = 0
+      dug = viewOf(d, parts, collection)
+      if (found) rt.owedFinds.push({ fossil: found, id, epoch, isCredited: false })
     }
-    const v = viewOf(d, p, c)
-    await update($, view, () => v)
-  }
-  const curEcon = await read($, economy)
-  const earned = earnStrokes(curEcon, chars)
-  if (earned.economy !== curEcon) {
-    try {
-      const savedEcon = await change($, 'economy', v => economyOf(v) ?? curEcon, was => earnStrokes(was, chars).economy)
-      await update($, economy, () => savedEcon)
-    } catch (err) {
-      log($)(err)
+    undug = 0
+    const hadOwed = rt.owedFinds.length > 0
+    uncovered = await creditOwedUnlocked($, rt, now)
+    if (hadOwed) {
+      const [rawParts, rawCollection] = await Promise.all([$.store.get('parts'), $.store.get('collection')])
+      const [parts, collection] = [partsOf(rawParts), collectionOf(rawCollection)]
+      if (uncovered) copy = countsOf(parts, collection)[uncovered.id]
+      dug = viewOf((dug ?? (await read($, view))).dig, parts, collection)
     }
+    if (dug) {
+      const v = dug
+      await update($, view, () => v)
+    }
+    const curEcon = await read($, economy)
+    const typed = unbanked
+    if (earnStrokes(curEcon, typed).economy !== curEcon) {
+      try {
+        const savedEcon = await change($, 'economy', v => economyOf(v) ?? curEcon, was => earnStrokes(was, typed).economy)
+        unbanked = 0
+        await update($, economy, () => savedEcon)
+      } catch (err) {
+        log($)(err)
+      }
+    } else unbanked = 0
+  } finally {
+    // A `/clear` meanwhile drops what the old conversation had not dug; strokes belong to no conversation.
+    const isSame = epoch === rt.sessionEpoch
+    if (isSame) rt.bufferedChars += undug
+    rt.unbankedChars += isSame ? unbanked - undug : unbanked
   }
-  if (uncovered && epoch === rt.sessionEpoch) await showUnlocked($, rt, uncovered, countsOf(p, c)[uncovered.id])
+  if (uncovered && epoch === rt.sessionEpoch) await showUnlocked($, rt, uncovered, copy)
   await redrawUnlocked($, Boolean(uncovered))
 }
 
@@ -720,6 +786,24 @@ function assembleCreature($: EngineInterface, rt: ModRuntime, id: string): Promi
   })
 }
 
+/** Takes back one copy of a find that this window credited and another window won. */
+async function uncredit($: EngineInterface, id: string): Promise<void> {
+  if (partOf(id))
+    await change($, 'parts', partsOf, was => {
+      const { [id]: had, ...rest } = was
+      return had && had[0] > 1 ? { ...was, [id]: [had[0] - 1, had[1]] as [number, number] } : rest
+    })
+  else
+    await change($, 'collection', collectionOf, was => {
+      const { [id]: had, ...rest } = was
+      return had && had.count > 1 ? { ...was, [id]: { ...had, count: had.count - 1 } } : rest
+    })
+}
+
+/** Whether two grids are one pit, whatever has been cleared in it. */
+const isSamePit = (a: DigGrid, b: DigGrid): boolean =>
+  a.site === b.site && a.fossil === b.fossil && a.seed === b.seed && a.startedAt === b.startedAt
+
 /**
  * Strikes `(col, row)` on the top-down excavation grid. When the strike uncovers the buried fossil, persists
  * `parts` / `collection` BEFORE advancing `expedition` and `economy` so a store failure can never lose a find.
@@ -728,7 +812,7 @@ export function excavate($: EngineInterface, rt: ModRuntime, col: number, row: n
   return rt.queue.run(async () => {
     const now = await $.clock.now()
     const b = await readBundle($, now)
-    const res = excavateTile(b.economy, b.expedition, col, row, b.parts, b.collection, now)
+    let res = excavateTile(b.economy, b.expedition, col, row, b.parts, b.collection, now)
     if (!res.ok) {
       await update($, economy, () => b.economy)
       await update($, expedition, () => b.expedition)
@@ -736,14 +820,74 @@ export function excavate($: EngineInterface, rt: ModRuntime, col: number, row: n
     }
     let nextParts = b.parts
     let nextCollection = b.collection
-    if (res.strike.found) {
-      const f = res.strike.found
-      if (partOf(f.id)) nextParts = await change($, 'parts', partsOf, was => collectPart(was, f.id, now))
-      else nextCollection = await change($, 'collection', collectionOf, was => collect(was, f, now))
+    let isCredited = false
+    // Gives back a find credited on the way to a grid write that then did not stand.
+    const takeBack = async (): Promise<void> => {
+      if (isCredited) await uncredit($, b.expedition.fossil)
+      isCredited = false
+      nextParts = b.parts
+      nextCollection = b.collection
     }
-    const targetGrid = res.nextGrid ?? res.grid
-    const savedGrid = await change($, 'expedition', v => digGridOf(v) ?? b.expedition, () => targetGrid)
-    const savedEcon = await change($, 'economy', v => economyOf(v) ?? b.economy, () => res.economy)
+    let before = b.expedition
+    // Struck again on the pit the store holds at each try, so tiles another window cleared meanwhile stay cleared.
+    const savedGrid = await change($, 'expedition', v => digGridOf(v) ?? b.expedition, async was => {
+      before = was
+      if (!isSamePit(was, b.expedition)) {
+        // Another window finished or left this pit, so this press lost: the new pit is not what was pressed, and a find
+        // credited on the way to that write is the winner's to credit.
+        await takeBack()
+        res = { ok: false, reason: 'no_op', economy: b.economy, grid: was, strike: { grid: was, changed: [], cleared: [], strokesSpent: 0, bonusCoins: 0 }, bountyCoins: 0, totalCoins: 0 }
+        return was
+      }
+      // The strokes as they are now: another window may have spent the last one.
+      const econ = economyOf(await $.store.get('economy')) ?? b.economy
+      res = excavateTile(econ, was, col, row, b.parts, b.collection, now)
+      const f = res.strike.found
+      if (!f) await takeBack()
+      else if (!isCredited) {
+        if (partOf(f.id)) nextParts = await change($, 'parts', partsOf, p => collectPart(p, f.id, now))
+        else nextCollection = await change($, 'collection', collectionOf, c => collect(c, f, now))
+        isCredited = true
+      }
+      return res.nextGrid ?? res.grid
+    }).catch(async err => {
+      await takeBack().catch(log($))
+      throw err
+    })
+    if (!res.ok) {
+      await update($, expedition, () => savedGrid)
+      $.ui.invalidate('ui.render')
+      return res
+    }
+    const { totalCoins, strike } = res
+    // Undoes a strike that was not paid for, unless another one came on top of it.
+    const undo = async (): Promise<DigGrid> => {
+      let isUndone = false
+      const grid = await change($, 'expedition', v => digGridOf(v) ?? savedGrid, was => {
+        isUndone = isSamePit(was, savedGrid) && was.strokesUsed === savedGrid.strokesUsed
+        return isUndone ? before : was
+      })
+      if (isUndone) await takeBack()
+      return grid
+    }
+    let isPaid = true
+    const savedEcon = await change($, 'economy', v => economyOf(v) ?? b.economy, was => {
+      isPaid = was.strokes >= 1
+      if (!isPaid) return was
+      return { ...was, strokes: was.strokes - 1, coins: was.coins + totalCoins, expeditionsDone: was.expeditionsDone + (strike.found ? 1 : 0) }
+    }).catch(async err => {
+      await undo().catch(log($))
+      throw err
+    })
+    if (!isPaid) {
+      // Another window spent the last stroke after this grid was written.
+      const grid = await undo()
+      await update($, expedition, () => grid)
+      await update($, economy, () => savedEcon)
+      $.ui.invalidate('ui.render')
+      return { ok: false, reason: 'no_strokes', economy: savedEcon, grid, strike: { grid, changed: [], cleared: [], strokesSpent: 0, bonusCoins: 0 }, bountyCoins: 0, totalCoins: 0 }
+    }
+    res = { ...res, economy: savedEcon }
     await update($, expedition, () => savedGrid)
     await update($, economy, () => savedEcon)
     if (res.strike.found) {
@@ -804,18 +948,44 @@ export function unlockExpeditionSite($: EngineInterface, rt: ModRuntime, siteId:
   })
 }
 
-export function switchExpeditionSite($: EngineInterface, rt: ModRuntime, siteId: SiteId): Promise<StartExpeditionResult> {
+export function switchExpeditionSite($: EngineInterface, rt: ModRuntime, siteId: SiteId): Promise<StartExpeditionResult | { ok: false; economy: EconomyState; reason: 'overtaken' }> {
   return rt.queue.run(async () => {
     const now = await $.clock.now()
     const b = await readBundle($, now)
-    const outcome = startSiteExpedition(b.economy, siteId, b.parts, b.collection, now)
+    let siteBefore = b.economy.site
+    let outcome = startSiteExpedition(b.economy, siteId, b.parts, b.collection, now)
     if (!outcome.ok) return outcome
-    const savedGrid = await change($, 'expedition', v => digGridOf(v) ?? b.expedition, () => outcome.expedition)
-    const savedEcon = await change($, 'economy', v => economyOf(v) ?? b.economy, () => outcome.economy)
+    const savedEcon = await change($, 'economy', v => economyOf(v) ?? b.economy, was => {
+      siteBefore = was.site
+      outcome = startSiteExpedition(was, siteId, b.parts, b.collection, now)
+      return outcome.economy
+    })
+    if (!outcome.ok) return outcome
+    const { expedition: fresh } = outcome
+    let latest: EconomyState = savedEcon
+    let isOvertaken = false
+    let savedGrid: DigGrid
+    try {
+      savedGrid = await change($, 'expedition', v => digGridOf(v) ?? b.expedition, async was => {
+        // Read between this write's read and its set: a window that chose another site since then opens its own pit.
+        latest = economyOf(await $.store.get('economy')) ?? savedEcon
+        isOvertaken = latest.site !== siteId
+        if (isOvertaken) return was
+        // A pit another window opened at this site meanwhile stands, with what it has dug there.
+        return was.site === siteId && !isSamePit(was, b.expedition) ? was : fresh
+      })
+    } catch (err) {
+      // No pit was opened, so the site goes back too, unless another window has opened its own pit there.
+      await change($, 'economy', v => economyOf(v) ?? savedEcon, async was => {
+        const at = digGridOf(await $.store.get('expedition'))?.site
+        return was.site === siteId && at !== siteId ? { ...was, site: siteBefore } : was
+      }).catch(log($))
+      throw err
+    }
     await update($, expedition, () => savedGrid)
-    await update($, economy, () => savedEcon)
+    await update($, economy, () => latest)
     $.ui.invalidate('ui.render')
-    return { ok: true, economy: savedEcon, expedition: savedGrid }
+    return isOvertaken ? { ok: false, economy: latest, reason: 'overtaken' } : { ok: true, economy: latest, expedition: savedGrid }
   })
 }
 
