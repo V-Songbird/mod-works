@@ -1,8 +1,8 @@
 # Loom
 
-![Preview of Loom behind a sample conversation, light and dark: the first woven band of a new session, with the warp running out above and below it](../assets/loom.png)
+![Preview of Loom behind a sample conversation, light and dark: a brown cloth with bands of cat faces, snails, feathers and spotted eggs, with the warp running out above and below it](../assets/loom.png)
 
-*The first band of a new session, light and dark. The cloth grows with each tool call.*
+*A cloth after nine turns, light and dark. It starts as one band and grows with each tool call.*
 
 A backstrap loom behind the conversation in the Claude desktop app. The cloth hangs centred in the window with no wood, and grows up and down alike: its warp runs out above and below it, fading into the window. A turn's loose threads lie just under the cloth. Each tool call Claude makes weaves one more thread.
 
@@ -86,7 +86,7 @@ Nothing else changes. The loom then picks the language from a tag such as `pt-BR
 ## Known limits
 
 - Made for Claude Code 2.1.330 in Claude Desktop 6.28899.
-- A session has one theme. Another theme mod that sets its own replaces the loom, and the loom's `/loom on` replaces it. [fossil-dig](../fossil-dig/README.md) is one: with both installed, only one backdrop shows at a time. To keep the loom, run `/fossils off` and then `/loom on`; the dig goes on without its backdrop. `/loom off` clears whatever theme stands. When the sound grows, at the third and the eighth turn, the loom sets its theme again and replaces any theme set since.
+- A session has one theme. Another theme mod that sets its own replaces the loom, and the loom's `/loom on` replaces it. [fossil-dig](../fossil-dig/README.md) is one: with both installed, only one backdrop shows at a time. To keep the loom, run `/fossils off` and then `/loom on`; the dig goes on without its backdrop. `/loom off` clears whatever theme stands. When the sound grows, at the third and the eighth turn, the loom sets its theme again only while its own still stands. While the loom is on, it also sets its theme when a desktop window opens the session, and when you change its sound, colors or seed; those replace another mod's theme.
 - After a compaction the turns before it are counted in the fold, not kept as threads.
 - The conversation sits on a thick glass over the cloth, which shows through only faintly. Under that glass the app draws links in a reply in the text's color, not the accent.
 - A press lands in steps of 1/64 of the window's height, about three threads tall, so a turn of fewer threads may not be pressable.

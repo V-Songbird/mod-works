@@ -62,7 +62,7 @@ A pixel-art fossil expedition and museum game behind the conversation in the Cla
 ## Requirements
 
 - Claude Code with mod support (tested on Claude Code 2.1.330 and later).
-- The panels and bars show in the Claude desktop app and in the terminal; loom's cloth and fossil-dig's dune need the desktop app, and in the terminal loom and fossil-dig are a line under the prompt.
+- The panels and bars show in the Claude desktop app and in the terminal; loom's cloth and fossil-dig's museum and dig site need the desktop app, and in the terminal each is a line under the prompt. fossil-dig's panel works in both.
 - loom and fossil-dig each set the app's backdrop, so only one shows at a time. `/loom off` or `/fossils off` turns one off, and `/loom on` or `/fossils on` brings the other back.
 
 ## Make your own
